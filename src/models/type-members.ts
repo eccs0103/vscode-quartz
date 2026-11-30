@@ -6,6 +6,8 @@ import { FieldDefinition } from "./symbol-definitions.js";
 
 //#region Generic type
 export class GenericType {
+	static #nullable: string = "Nullable";
+
 	#base: string;
 	#typeArgs: string[];
 
@@ -16,6 +18,8 @@ export class GenericType {
 
 	get base(): string { return this.#base; }
 	get typeArgs(): string[] { return this.#typeArgs; }
+
+	get isNullable(): boolean { return this.#base === GenericType.#nullable && this.#typeArgs.length === 1; }
 
 	format(): string {
 		const base = this.#base;

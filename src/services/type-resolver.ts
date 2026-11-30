@@ -209,6 +209,17 @@ export class TypeResolver {
 	}
 
 	typeAt(end: number, context: ResolutionContext): string | null {
+		let type = this.#readDeclared(end, context);
+		if (context.text.slice(0, end).trimEnd().endsWith(">")) return type;
+		while (type !== null) {
+			const generic = TypeResolver.toGeneric(type);
+			if (!generic.isNullable) return type;
+			[type] = generic.typeArgs;
+		}
+		return null;
+	}
+
+	#readDeclared(end: number, context: ResolutionContext): string | null {
 		const scanner = new BackwardScanner(context.text, end - 1);
 		scanner.skipWhitespace();
 		if (!scanner.isValid) return null;
