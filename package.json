@@ -27,6 +27,17 @@
 				"configuration": "./language-configuration.json"
 			}
 		],
+		"configuration": {
+			"title": "Quartz",
+			"properties": {
+				"quartz.version": {
+					"type": "string",
+					"enum": [ "latest", "0.8.0", "0.7.1", "0.7.0" ],
+					"default": "latest",
+					"description": "The Quartz version that scripts are written for. It decides the built-in types and the rules the editor checks."
+				}
+			}
+		},
 		"grammars": [
 			{
 				"language": "qrz",

@@ -14,6 +14,8 @@
 		"src/services/hover-service.ts",
 		"src/services/service-factory.ts",
 		"src/services/signature-service.ts",
-		"src/services/symbol-service.ts"
+		"src/services/symbol-service.ts",
+		"src/view/import-rule.ts",
+		"src/view/validation-service.ts"
 	]
 }

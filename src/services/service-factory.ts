@@ -1,7 +1,7 @@
 "use strict";
 
 import "adaptive-extender/node";
-import { type WorkspaceFolder } from "vscode-languageserver-types";
+import { type URI } from "adaptive-extender/node";
 import { SymbolService } from "./symbol-service.js";
 import { CompletionService } from "./completion-service.js";
 import { HoverService } from "./hover-service.js";
@@ -38,8 +38,8 @@ export class ServiceBundle {
 	get formatting(): FormattingService { return this.#formatting; }
 	get folding(): FoldingService { return this.#folding; }
 
-	initialize(folders: WorkspaceFolder[]): void {
-		this.#symbols.initialize(folders);
+	load(directory: Readonly<URI>, number: string): boolean {
+		return this.#symbols.load(directory, number);
 	}
 }
 //#endregion
@@ -53,7 +53,7 @@ export class ServiceFactory {
 			new CompletionService(symbols),
 			new HoverService(symbols),
 			new SignatureService(symbols),
-			new ValidationService(),
+			new ValidationService(symbols),
 			new FormattingService(),
 			new FoldingService()
 		);

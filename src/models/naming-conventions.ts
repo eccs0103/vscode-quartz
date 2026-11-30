@@ -8,7 +8,6 @@ export class NamingConventions {
 	static #snake: RegExp = /^[a-z_][a-z0-9_]*$/;
 	static #separator: RegExp = /[_\s]+/;
 	static #upper: RegExp = /([A-Z])/g;
-	static #underscore: RegExp = /^_/;
 	static #separators: RegExp = /[_\s]+/g;
 
 	static isPascalCase(name: string): boolean {
@@ -34,7 +33,6 @@ export class NamingConventions {
 		return value
 			.replace(upper, part => `_${part}`)
 			.toLowerCase()
-			.replace(NamingConventions.#underscore, String.empty)
 			.replace(separators, "_");
 	}
 }

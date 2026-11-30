@@ -1,6 +1,7 @@
 "use strict";
 
 import "adaptive-extender/core";
+import { LanguageVersion } from "../models/language-version.js";
 import { Lexer } from "./lexer.js";
 import { Token, TokenType } from "../models/token.js";
 
@@ -9,8 +10,8 @@ export class TokenStream {
 	#tokens: Token[];
 	#cursor: number = 0;
 
-	constructor(code: string) {
-		this.#tokens = new Lexer().tokenize(code);
+	constructor(code: string, version: LanguageVersion = new LanguageVersion()) {
+		this.#tokens = new Lexer(version).tokenize(code);
 	}
 
 	current(): Token | null {
@@ -22,7 +23,7 @@ export class TokenStream {
 	peek(offset: number): Token | null {
 		const tokens = this.#tokens;
 		const index = this.#cursor + offset;
-		return index < tokens.length ? tokens[index] : null;
+		return index >= 0 && index < tokens.length ? tokens[index] : null;
 	}
 
 	advance(): Token | null {

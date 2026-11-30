@@ -2,7 +2,7 @@
 
 import "adaptive-extender/node";
 import Path from "node:path";
-import { type ExtensionContext, workspace } from "vscode";
+import { type ExtensionContext } from "vscode";
 import { LanguageClient, type LanguageClientOptions, type ServerOptions, TransportKind } from "vscode-languageclient/node.js";
 
 //#region Extension controller
@@ -24,8 +24,7 @@ class ExtensionController {
 			debug: { module, transport: TransportKind.ipc, options: { execArgv: ["--nolazy", "--inspect=6009"] } }
 		};
 		const clientOptions: LanguageClientOptions = {
-			documentSelector: [{ scheme: "file", language: "qrz" }],
-			synchronize: { fileEvents: workspace.createFileSystemWatcher("**/*.qrz") }
+			documentSelector: [{ scheme: "file", language: "qrz" }, { scheme: "untitled", language: "qrz" }]
 		};
 		const client = this.#client = new LanguageClient("quartzLanguageServer", "Quartz Language Server", serverOptions, clientOptions);
 		void client.start();

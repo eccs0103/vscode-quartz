@@ -122,5 +122,11 @@ export class VariableDefinition {
 	isInScope(line: number): boolean {
 		return this.#scope.contains(line);
 	}
+
+	isInside(other: VariableDefinition): boolean {
+		const { begin, end } = this.#scope;
+		const outer = other.scope;
+		return end.line - begin.line <= outer.end.line - outer.begin.line;
+	}
 }
 //#endregion

@@ -4,6 +4,7 @@ import "adaptive-extender/node";
 import { Hover, MarkupKind, Position } from "vscode-languageserver-types";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { SymbolService } from "./symbol-service.js";
+import { SourceScan } from "./source-scan.js";
 import { SymbolTable } from "./symbol-table.js";
 import { TypeResolver } from "./type-resolver.js";
 import { OverloadPicker } from "./overload-picker.js";
@@ -22,17 +23,18 @@ export class HoverService {
 
 	getHover(document: TextDocument, position: Position): Hover | null {
 		const symbols = this.#symbols;
-		const text = document.getText();
-		const token = this.#getTokenAt(text, position);
+		const source = document.getText();
+		const token = this.#getTokenAt(source, position);
 		if (token === null) return null;
 
 		const line = token.span.begin.line;
+		const text = new SourceScan(source).skeleton;
 
+		const table = symbols.getDocumentTable(document);
+		if (token.type === TokenType.string && table.imports.some(definition => definition.source?.span.begin.isAt(token.span.begin))) return this.#makeHoverForModule(token, table);
 		if (token.type === TokenType.string) return this.#toHover("```quartz\nString\n```", token.span);
 		if (token.type === TokenType.character) return this.#toHover("```quartz\nCharacter\n```", token.span);
 		if (token.type === TokenType.number) return this.#toHover("```quartz\nNumber\n```", token.span);
-
-		const table = symbols.getDocumentTable(document);
 
 		if (token.type === TokenType.operator && token.value !== ".") {
 			const tokenStart = document.offsetAt(token.span.begin.toPosition());
@@ -45,13 +47,23 @@ export class HoverService {
 		const wordStart = document.offsetAt(token.span.begin.toPosition());
 		const wordEnd = document.offsetAt(token.span.end.toPosition());
 
-		if (wordStart > 0 && text[wordStart - 1] === ".") {
-			const receiver = symbols.typeAt(text, wordStart - 1, line, table);
+		const dot = text.slice(0, wordStart).trimEnd().length - 1;
+		if (dot >= 0 && text[dot] === ".") {
+			const receiver = symbols.typeAt(text, dot, line, table);
 			if (receiver === null) return null;
 			return this.#makeHoverForMember(token.value, wordEnd, receiver, text);
 		}
 
 		return this.#makeHover(token.value, wordEnd, line, text, table);
+	}
+
+	#makeHoverForModule(token: Token, table: SymbolTable): Hover | null {
+		const definition = table.imports.find(({ source }) => source?.span.begin.isAt(token.span.begin));
+		const module = definition?.module ?? null;
+		if (module === null) return null;
+		const types = this.#symbols.version.findTypes(module);
+		if (types === null) return null;
+		return this.#toHover(`\`\`\`quartz\n"${module}" {\n${types.map(type => `  ${type}`).join("\n")}\n}\n\`\`\``, token.span);
 	}
 
 	#makeHoverForOperator(operator: string, start: number, end: number, line: number, text: string, table: SymbolTable): Hover | null {
@@ -125,6 +137,9 @@ export class HoverService {
 		if (word === "null") return this.#toHover("```quartz\nNull\n```");
 
 		const symbols = this.#symbols;
+		const local = table.findVariableAt(word, line);
+		if (local !== null) return this.#toHover(`\`\`\`quartz\n${local.name} ${local.typeName}\n\`\`\``);
+
 		const typeDefinition = symbols.getType(word) ?? table.getType(word);
 		if (typeDefinition !== null) {
 			const members: string[] = [];
@@ -138,7 +153,9 @@ export class HoverService {
 			const title = `${typeDefinition.name}${generics}`;
 			const header = parent !== null ? `${title} from ${parent}` : title;
 			const body = members.length > 0 ? `\n${members.join("\n")}\n` : String.empty;
-			return this.#toHover(`\`\`\`quartz\n${header} {${body}}\n\`\`\``);
+			const module = symbols.version.findModule(word);
+			const note = module !== null ? `\n_from "${module}"_` : String.empty;
+			return this.#toHover(`\`\`\`quartz\n${header} {${body}}\n\`\`\`${note}`);
 		}
 
 		const { runtime } = symbols;
@@ -151,8 +168,8 @@ export class HoverService {
 			return this.#toHover(`\`\`\`quartz\n${signature}\n\`\`\`${HoverService.#noteOverload(overloads.length)}`);
 		}
 
-		const variable = [...runtime.getVariablesAt(line), ...table.getVariablesAt(line)].find(entry => entry.name === word);
-		if (variable !== undefined) return this.#toHover(`\`\`\`quartz\n${variable.name} ${variable.typeName}\n\`\`\``);
+		const variable = runtime.findVariableAt(word, line);
+		if (variable !== null) return this.#toHover(`\`\`\`quartz\n${variable.name} ${variable.typeName}\n\`\`\``);
 
 		return null;
 	}

@@ -3,6 +3,9 @@
 import "adaptive-extender/core";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { TextEdit, Range, Position } from "vscode-languageserver-types";
+import { Token, TokenType } from "../models/token.js";
+import { Lexer } from "../services/lexer.js";
+import { SourceScan } from "../services/source-scan.js";
 import { LineFormatter } from "./line-formatter.js";
 
 //#region Bracket count
@@ -25,36 +28,17 @@ class BracketCount {
 		return Math.max(0, current + this.#opens - (this.#closes - this.#leading));
 	}
 
-	static fromLine(line: string): BracketCount {
+	static fromTokens(tokens: readonly Token[]): BracketCount {
 		let opens = 0;
 		let closes = 0;
 		let leading = 0;
-		let seen = false;
-		let quote = String.empty;
-		for (let offset = 0; offset < line.length; offset++) {
-			const char = line[offset];
-			if (!String.isEmpty(quote)) {
-				if (char === '\\') { offset++; continue; }
-				if (char === quote) quote = String.empty;
-				continue;
-			}
-			if (char === '"' || char === "'") {
-				quote = char;
-				seen = true;
-				continue;
-			}
-			if (char === '/' && offset + 1 < line.length && line[offset + 1] === '/') break;
-			if (char === '{' || char === '[') {
-				opens++;
-				seen = true;
-				continue;
-			}
-			if (char === '}' || char === ']') {
-				closes++;
-				if (!seen) leading++;
-				continue;
-			}
-			if (char !== ' ' && char !== '\t') seen = true;
+		for (let index = 0; index < tokens.length; index++) {
+			const { type, value } = tokens[index];
+			if (type !== TokenType.bracket) continue;
+			if (value === "{" || value === "[") opens++;
+			if (value !== "}" && value !== "]") continue;
+			closes++;
+			if (closes === index + 1) leading++;
 		}
 		return new BracketCount(opens, closes, leading);
 	}
@@ -63,6 +47,8 @@ class BracketCount {
 
 //#region Formatting service
 export class FormattingService {
+	static #newline: RegExp = /\r?\n/;
+
 	getEdits(document: TextDocument): TextEdit[] {
 		const text = document.getText();
 		const formatted = this.#format(text);
@@ -73,33 +59,37 @@ export class FormattingService {
 	}
 
 	#format(code: string): string {
-		const lines = code.split("\n");
-		const formatted: string[] = [];
+		const ending = code.includes("\r\n") ? "\r\n" : "\n";
+		const lines = code.split(FormattingService.#newline);
+		const scan = new SourceScan(code);
+		const tokens = new Lexer().tokenize(code);
+		const groups = Map.groupBy(tokens, token => token.span.begin.line);
+		const texts = this.#findTexts(tokens);
 		let level = 0;
-		const tab = "\t";
+		return lines.map((raw, index) => {
+			const brackets = BracketCount.fromTokens(groups.get(index) ?? []);
+			const before = brackets.levelBefore(level);
+			level = brackets.levelAfter(before);
+			if (scan.isFrozen(index) || texts.has(index)) return raw;
+			return this.#formatLine(raw.trim(), before);
+		}).join(ending);
+	}
 
-		for (const raw of lines) {
-			if (String.isWhitespace(raw)) {
-				formatted.push(String.empty);
-				continue;
-			}
-			const line = raw.trim();
-			const isComment = line.startsWith("//") || line.startsWith("/*") || line.startsWith("*");
-			if (isComment) {
-				formatted.push(tab.repeat(level) + line);
-				continue;
-			}
-			const brackets = BracketCount.fromLine(line);
-			level = brackets.levelBefore(level);
-			formatted.push(tab.repeat(level) + line);
-			level = brackets.levelAfter(level);
+	#formatLine(line: string, level: number): string {
+		if (String.isEmpty(line)) return line;
+		const indent = "\t".repeat(level);
+		if (line.startsWith("//") || line.startsWith("/*")) return indent + line;
+		return LineFormatter.format(indent + line);
+	}
+
+	#findTexts(tokens: readonly Token[]): Set<number> {
+		const lines = new Set<number>();
+		for (const { span } of tokens) {
+			const { begin, end } = span;
+			if (begin.line === end.line) continue;
+			for (let line = begin.line; line <= end.line; line++) lines.add(line);
 		}
-
-		return formatted.map(line => {
-			const trimmed = line.trim();
-			if (trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*")) return line;
-			return LineFormatter.format(line);
-		}).join("\n");
+		return lines;
 	}
 }
 //#endregion

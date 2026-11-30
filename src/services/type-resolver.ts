@@ -41,7 +41,7 @@ class BackwardScanner {
 	skipWhitespace(): void {
 		const text = this.#text;
 		let cursor = this.#cursor;
-		while (cursor >= 0 && (text[cursor] === " " || text[cursor] === "\t")) cursor--;
+		while (cursor >= 0 && (text[cursor] === " " || text[cursor] === "\t" || text[cursor] === "\r" || text[cursor] === "\n")) cursor--;
 		this.#cursor = cursor;
 	}
 
@@ -333,7 +333,7 @@ export class TypeResolver {
 		if (variable !== null) return variable.typeName;
 		const overloads = context.findFunctions(name);
 		if (overloads !== null && overloads.length > 0) return "Function";
-		const typeDefinition = context.findType(name);
+		const typeDefinition = context.findVisibleType(name);
 		if (typeDefinition !== null && !typeDefinition.isTemplate) return name;
 		return null;
 	}

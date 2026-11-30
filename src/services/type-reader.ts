@@ -19,16 +19,17 @@ export class TypeReader {
 		if (base === null || base.type !== TokenType.identifier) return String.empty;
 		stream.advance();
 
+		let name = base.value;
 		const next = stream.current();
-		if (next !== null && next.type === TokenType.operator && next.value === "<") return this.#readGeneric(base.value);
+		if (next !== null && next.type === TokenType.operator && next.value === "<") name = this.#readGeneric(name);
 
 		const nullable = stream.current();
 		if (nullable !== null && nullable.type === TokenType.operator && nullable.value === "?") {
 			stream.advance();
-			return `Nullable<${base.value}>`;
+			return `Nullable<${name}>`;
 		}
 
-		return base.value;
+		return name;
 	}
 
 	#readGeneric(base: string): string {

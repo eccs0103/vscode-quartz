@@ -1,6 +1,7 @@
 "use strict";
 
 import "adaptive-extender/core";
+import { LanguageVersion } from "../models/language-version.js";
 import { Cursor, Span } from "../models/span.js";
 import { Token, TokenType } from "../models/token.js";
 
@@ -19,7 +20,11 @@ export class Lexer {
 		[/[;,]/y, TokenType.separator]
 	]);
 
-	static #keywords: Set<string> = new Set(["true", "false", "null", "if", "else", "while", "for", "in", "continue", "break", "return"]);
+	#version: LanguageVersion;
+
+	constructor(version: LanguageVersion = new LanguageVersion()) {
+		this.#version = version;
+	}
 
 	tokenize(code: string): Token[] {
 		const tokens: Token[] = [];
@@ -47,7 +52,7 @@ export class Lexer {
 				}
 
 				if (type !== null) {
-					const kind = type === TokenType.identifier && Lexer.#keywords.has(value) ? TokenType.keyword : type;
+					const kind = type === TokenType.identifier && this.#version.isKeyword(value) ? TokenType.keyword : type;
 					tokens.push(new Token(kind, value, new Span(begin, new Cursor(line, column))));
 				}
 

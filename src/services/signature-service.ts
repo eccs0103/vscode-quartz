@@ -3,6 +3,7 @@
 import "adaptive-extender/node";
 import { type SignatureHelp, SignatureInformation, ParameterInformation, Position } from "vscode-languageserver-types";
 import { TextDocument } from "vscode-languageserver-textdocument";
+import { SourceScan } from "./source-scan.js";
 import { SymbolService } from "./symbol-service.js";
 import { FunctionDefinition, ParameterDefinition } from "../models/symbol-definitions.js";
 import { TypeResolver } from "./type-resolver.js";
@@ -43,8 +44,10 @@ export class SignatureService {
 
 	getSignatureHelp(document: TextDocument, position: Position): SignatureHelp | null {
 		const symbols = this.#symbols;
-		const text = document.getText();
+		const source = document.getText();
 		const offset = document.offsetAt(position);
+		if (new SourceScan(source.slice(0, offset)).isComment) return null;
+		const text = new SourceScan(source).skeleton;
 		const context = this.#findCallContext(text, offset);
 		if (context === null) return null;
 
@@ -55,7 +58,7 @@ export class SignatureService {
 		while (nameCursor >= 0 && SignatureService.#identifier.test(text[nameCursor])) nameCursor--;
 
 		let dotCursor = nameCursor;
-		while (dotCursor >= 0 && (text[dotCursor] === ' ' || text[dotCursor] === '\t')) dotCursor--;
+		while (dotCursor >= 0 && (text[dotCursor] === ' ' || text[dotCursor] === '\t' || text[dotCursor] === '\r' || text[dotCursor] === '\n')) dotCursor--;
 
 		const isDot = dotCursor >= 0 && text[dotCursor] === '.';
 
