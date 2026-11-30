@@ -1,12 +1,6 @@
 .vscode/**
-.vscode-test/**
-dist/test/**
-test/**
-tests/**
-test.qrz
-test-format.qrz
 src/**
-.github/**
+docs/**
 tsconfig*.json
 .gitignore
 .gitattributes

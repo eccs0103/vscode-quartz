@@ -1,42 +1,17 @@
 "use strict";
 
-import "adaptive-extender/node";
-import { CompletionItem, CompletionItemKind, Position, TextEdit } from "vscode-languageserver-types";
-import { TextDocument } from "vscode-languageserver-textdocument";
-import { SymbolService } from "./symbol-service.js";
-import { SourceScan, Place } from "./source-scan.js";
-import { SymbolTable } from "./symbol-table.js";
+import "adaptive-extender/core";
+import { type CompletionItem, CompletionItemKind, Position, TextEdit } from "vscode-languageserver-types";
+import { LanguageVersion } from "../models/language-version.js";
+import { Cursor } from "../models/span.js";
+import { type ScriptTable } from "../models/symbol-table.js";
+import { type Script } from "./script.js";
+import { SourceScan } from "./source-scan.js";
 import { TypeResolver } from "./type-resolver.js";
-import { LanguageKeywords } from "../models/language-keywords.js";
-
-//#region Completion builder
-class CompletionBuilder {
-	#items: CompletionItem[] = [];
-	#added: Set<string> = new Set();
-
-	add(label: string, kind: CompletionItemKind, detail: string): void {
-		const added = this.#added;
-		if (added.has(label)) return;
-		added.add(label);
-		this.#items.push({ label, kind, detail });
-	}
-
-	addType(label: string, module: string, edit: TextEdit): void {
-		const added = this.#added;
-		if (added.has(label)) return;
-		added.add(label);
-		this.#items.push({ label, kind: CompletionItemKind.Class, detail: `class ${label}, adds the import from "${module}"`, additionalTextEdits: [edit] });
-	}
-
-	build(): CompletionItem[] {
-		return this.#items;
-	}
-}
-//#endregion
 
 //#region Completion service
 export class CompletionService {
-	static #access: RegExp = /\.([A-Za-z_]\w*)?$/;
+	static #access: RegExp = /\.\s*([A-Za-z_]\w*)?$/;
 	static #openModule: RegExp = /\bfrom\s*"[^"\n]*$/;
 	static #startModule: RegExp = /\bfrom\s+$/;
 	static #startUse: RegExp = /\bfrom\s*"[^"\n]*"\s*\w*$/;
@@ -45,145 +20,89 @@ export class CompletionService {
 	static #rest: RegExp = /^[^{}();]*/;
 	static #word: RegExp = /[A-Za-z_]\w*/g;
 
-	#symbols: SymbolService;
-
-	constructor(symbols: SymbolService) {
-		this.#symbols = symbols;
-	}
-
-	getCompletions(document: TextDocument, position: Position): CompletionItem[] {
-		const symbols = this.#symbols;
-		const text = document.getText();
+	static getCompletions(script: Script, position: Position): CompletionItem[] {
+		const { text, document, version } = script;
 		const offset = document.offsetAt(position);
 		const scan = new SourceScan(text.slice(0, offset));
 		if (scan.isComment) return [];
-		if (symbols.version.hasModules) {
-			const items = this.#getImportItems(scan, text.slice(offset));
-			if (items !== null) return items;
-		}
-		if (scan.place === Place.string) return [];
+		const imports = version.hasModules ? CompletionService.#findImportItems(version, scan, text.slice(offset)) : null;
+		if (imports !== null) return imports;
+		if (scan.isString) return [];
 
-		const before = scan.skeleton;
-		const table = symbols.getDocumentTable(document);
-
-		const dotMatch = CompletionService.#access.exec(before);
-		if (dotMatch !== null) {
-			const dotIndex = before.length - dotMatch[0].length;
-			const receiver = symbols.typeAt(before, dotIndex, position.line, table);
-			if (receiver !== null) return this.#getMembersOf(receiver);
-			return [];
-		}
-
-		return this.#getContextItems(position, table);
+		const access = scan.skeleton.search(CompletionService.#access);
+		const cursor = new Cursor(position.line, position.character);
+		if (access !== -1) return CompletionService.#getMembers(new TypeResolver(script, cursor), access);
+		return CompletionService.#getContext(script, cursor);
 	}
 
-	#getImportItems(scan: SourceScan, after: string): CompletionItem[] | null {
-		const { version } = this.#symbols;
+	static #findImportItems(version: LanguageVersion, scan: SourceScan, after: string): CompletionItem[] | null {
 		const { code } = scan;
-		const builder = new CompletionBuilder();
-
-		if (scan.place === Place.string) {
-			if (!CompletionService.#openModule.test(code)) return null;
-			for (const module of version.modules) builder.add(module, CompletionItemKind.Module, "module");
-			return builder.build();
-		}
-
-		if (CompletionService.#startModule.test(code)) {
-			for (const module of version.modules) builder.add(`"${module}"`, CompletionItemKind.Module, "module");
-			return builder.build();
-		}
-
+		const modules = Array.from(version.modules, label => ({ label, kind: CompletionItemKind.Module, detail: "module" }));
+		if (scan.isString) return CompletionService.#openModule.test(code) ? modules : null;
+		if (CompletionService.#startModule.test(code)) return modules.map(item => ({ ...item, label: `"${item.label}"` }));
 		if (CompletionService.#endUse.test(code)) return [];
-
-		if (CompletionService.#startUse.test(code)) {
-			builder.add("use", CompletionItemKind.Keyword, "keyword");
-			return builder.build();
-		}
+		if (CompletionService.#startUse.test(code)) return [CompletionService.#toKeyword("use")];
 
 		const match = CompletionService.#members.exec(code);
 		if (match === null) return null;
 		const [, module, inner] = match;
-		const types = version.findTypes(module);
-		if (types === null) return [];
 		const word = CompletionService.#word;
 		const rest = new SourceScan(after).code.match(CompletionService.#rest)?.[0] ?? String.empty;
-		const listed = new Set([...(inner.slice(0, inner.lastIndexOf(",") + 1).match(word) ?? []), ...(rest.slice(rest.search(/\W|$/)).match(word) ?? [])]);
-		for (const type of types) if (!listed.has(type)) builder.add(type, CompletionItemKind.Class, `class ${type}`);
-		return builder.build();
+		const listed: string[] = `${inner.slice(0, inner.lastIndexOf(",") + 1)} ${rest.slice(rest.search(/\W|$/))}`.match(word) ?? [];
+		const types = version.findTypes(module) ?? [];
+		return types.filter(type => !listed.includes(type)).map(type => CompletionService.#toClass(type));
 	}
 
-	#getImportEdit(type: string, module: string, table: SymbolTable): TextEdit {
+	static #getImportEdit(type: string, module: string, table: ScriptTable): TextEdit {
 		const { imports } = table;
-		for (const definition of imports) {
-			const last = definition.members.at(-1);
-			if (definition.module !== module || !definition.isComplete || last === undefined) continue;
-			return TextEdit.insert(last.span.end.toPosition(), `, ${type}`);
-		}
+		const known = imports.find(definition => definition.module === module && definition.isComplete);
+		const member = known?.members.at(-1);
+		if (member !== undefined) return TextEdit.insert(member.span.end, `, ${type}`);
 		const line = `from "${module}" use { ${type} };`;
 		const previous = imports.at(-1);
-		if (previous === undefined || !previous.isComplete) return TextEdit.insert(Position.create(0, 0), `${line}\n${previous === undefined ? "\n" : String.empty}`);
-		return TextEdit.insert(previous.end.toPosition(), `\n${line}`);
+		if (previous === undefined) return TextEdit.insert(Position.create(0, 0), `${line}\n\n`);
+		if (!previous.isComplete) return TextEdit.insert(Position.create(0, 0), `${line}\n`);
+		return TextEdit.insert(previous.end, `\n${line}`);
 	}
 
-	#getMembersOf(rawType: string): CompletionItem[] {
-		const symbols = this.#symbols;
-		const { base, typeArgs } = TypeResolver.toGeneric(rawType);
-		const rootType = symbols.getType(base);
-		if (rootType === null) return [];
-
-		const substitution = TypeResolver.toSubstitution(rootType.typeParams, typeArgs);
-		const { methods, fields } = symbols.getAllMembers(base);
-		const builder = new CompletionBuilder();
-
-		const methodOverloads = new Map<string, typeof methods>();
-		for (const method of methods) {
-			if (method.name.startsWith("[")) continue;
-			methodOverloads.add(method.name, []);
-			methodOverloads.get(method.name)?.push(method);
-		}
-
-		for (const [label, overloads] of methodOverloads) {
-			const first = overloads[0];
-			const prefix = (first.owner === base) ? rawType : (first.owner ?? base);
-			const detail = `${prefix}.${label}(${first.parameters.map(parameter => `${parameter.name} ${TypeResolver.mapWith(parameter.typeName, substitution)}`).join(", ")}) ${TypeResolver.mapWith(first.result, substitution)}`;
-			builder.add(label, CompletionItemKind.Method, detail);
-		}
-
-		for (const { name: label, typeName } of fields) builder.add(label, CompletionItemKind.Field, TypeResolver.mapWith(typeName, substitution));
-
-		return builder.build();
+	static #getMembers(resolver: TypeResolver, dot: number): CompletionItem[] {
+		const members = resolver.membersAt(dot);
+		if (members === null) return [];
+		return CompletionService.#unique([
+			...members.operations.map(method => ({ label: method.name, kind: CompletionItemKind.Method, detail: method.format() })),
+			...members.fields.map(({ name, type }) => ({ label: name, kind: CompletionItemKind.Field, detail: type }))
+		]);
 	}
 
-	#getContextItems(position: Position, table: SymbolTable): CompletionItem[] {
-		const { runtime, version } = this.#symbols;
-		const builder = new CompletionBuilder();
-
-		for (const keyword of LanguageKeywords.values()) builder.add(keyword, CompletionItemKind.Keyword, "keyword");
-
-		this.#addFunctionItems(builder, table);
-		for (const { name, typeName } of table.getVariablesAt(position.line)) builder.add(name, CompletionItemKind.Variable, typeName);
-
-		for (const name of runtime.typeNames()) {
-			if (name === "Workspace") continue;
-			const module = version.findModule(name);
-			if (module !== null && !table.isImported(name)) builder.addType(name, module, this.#getImportEdit(name, module, table));
-			else builder.add(name, CompletionItemKind.Class, `class ${name}`);
-		}
-
-		this.#addFunctionItems(builder, runtime);
-
-		for (const { name, typeName, owner } of runtime.getVariablesAt(position.line)) builder.add(name, CompletionItemKind.Variable, owner !== null ? `${owner}.${name} ${typeName}` : typeName);
-
-		return builder.build();
+	static #getContext({ table, version }: Script, cursor: Cursor): CompletionItem[] {
+		return CompletionService.#unique([
+			...Array.from(LanguageVersion.keywords, keyword => CompletionService.#toKeyword(keyword)),
+			...table.functions.map(definition => ({ label: definition.name, kind: CompletionItemKind.Function, detail: definition.format() })),
+			...table.findVariables(cursor).map(({ name, type }) => ({ label: name, kind: CompletionItemKind.Variable, detail: type })),
+			...version.types.map(name => CompletionService.#toType(name, version.findModule(name), table)),
+			...version.functions.map(definition => ({ label: definition.name, kind: CompletionItemKind.Function, detail: definition.format() })),
+			...version.findVariables(cursor).map(variable => ({ label: variable.name, kind: CompletionItemKind.Variable, detail: `${LanguageVersion.workspace}.${variable.format()}` }))
+		]);
 	}
 
-	#addFunctionItems(builder: CompletionBuilder, table: SymbolTable): void {
-		for (const [name, overloads] of table.functionEntries()) {
-			const first = overloads[0];
-			const prefix = first.owner !== null ? `${first.owner}.` : '';
-			const detail = `${prefix}${name}(${first.parameters.map(parameter => `${parameter.name} ${parameter.typeName}`).join(", ")}) ${first.result}`;
-			builder.add(name, CompletionItemKind.Function, detail);
-		}
+	static #toType(name: string, module: string | null, table: ScriptTable): CompletionItem {
+		const item = CompletionService.#toClass(name);
+		if (module === null || table.isImported(name)) return item;
+		return { ...item, detail: `class ${name}, adds the import from "${module}"`, additionalTextEdits: [CompletionService.#getImportEdit(name, module, table)] };
+	}
+
+	static #toClass(name: string): CompletionItem {
+		return { label: name, kind: CompletionItemKind.Class, detail: `class ${name}` };
+	}
+
+	static #toKeyword(label: string): CompletionItem {
+		return { label, kind: CompletionItemKind.Keyword, detail: "keyword" };
+	}
+
+	static #unique(items: readonly CompletionItem[]): CompletionItem[] {
+		const unique = new Map<string, CompletionItem>();
+		for (const item of items) unique.add(item.label, item);
+		return Array.from(unique.values());
 	}
 }
 //#endregion

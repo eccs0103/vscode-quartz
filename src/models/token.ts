@@ -12,8 +12,7 @@ export enum TokenType {
 	keyword = "Keyword",
 	operator = "Operator",
 	bracket = "Bracket",
-	separator = "Separator",
-	eof = "EndOfFile"
+	separator = "Separator"
 }
 //#endregion
 
@@ -27,6 +26,16 @@ export class Token {
 		this.type = type;
 		this.value = value;
 		this.span = span;
+	}
+
+	get depth(): number {
+		switch (this.value) {
+		case "{":
+		case "[": return 1;
+		case "}":
+		case "]": return -1;
+		default: return 0;
+		}
 	}
 }
 //#endregion

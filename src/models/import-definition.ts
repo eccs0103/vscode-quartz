@@ -57,7 +57,7 @@ export class ImportDefinition {
 
 	expect(what: string): void {
 		const end = this.#end;
-		const begin = new Cursor(end.line, Math.max(0, end.column - 1));
+		const begin = new Cursor(end.line, end.character - 1);
 		this.#issue ??= new ImportIssue(`Expected ${what}`, new Span(begin, end));
 	}
 
@@ -66,7 +66,7 @@ export class ImportDefinition {
 	}
 
 	contains(cursor: Cursor): boolean {
-		return new Span(this.#begin.span.begin, this.#end).contains(cursor);
+		return new Span(this.#begin.span.start, this.#end).contains(cursor);
 	}
 
 	imports(name: string): boolean {

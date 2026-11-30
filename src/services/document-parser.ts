@@ -1,324 +1,195 @@
 "use strict";
 
 import "adaptive-extender/core";
-import { LanguageVersion } from "../models/language-version.js";
 import { ImportDefinition } from "../models/import-definition.js";
-import { TokenType } from "../models/token.js";
-import { FunctionDefinition, ParameterDefinition, VariableDefinition } from "../models/symbol-definitions.js";
-import { SymbolTable } from "./symbol-table.js";
-import { TokenStream } from "./token-stream.js";
-import { TypeReader } from "./type-reader.js";
+import { LanguageVersion } from "../models/language-version.js";
+import { Cursor, Span } from "../models/span.js";
+import { type Declaration, FunctionDefinition, VariableDefinition } from "../models/symbol-definitions.js";
+import { ScriptTable } from "../models/symbol-table.js";
+import { type Token, TokenType } from "../models/token.js";
+import { TokenReader } from "./token-reader.js";
 
 //#region Document parser
 export class DocumentParser {
-	#stream: TokenStream;
-	#reader: TypeReader;
-	#table: SymbolTable = new SymbolTable();
+	#reader: TokenReader;
+	#table: ScriptTable = new ScriptTable();
 
-	constructor(code: string, version: LanguageVersion = new LanguageVersion()) {
-		const stream = new TokenStream(code, version);
-		this.#stream = stream;
-		this.#reader = new TypeReader(stream);
+	constructor(tokens: readonly Token[]) {
+		this.#reader = new TokenReader(tokens);
 	}
 
-	parse(): SymbolTable {
-		this.#readProgram();
+	parse(): ScriptTable {
+		const reader = this.#reader;
+		while (this.#isImport()) this.#readImport();
+		for (let token = reader.peek(); token !== null; token = reader.peek()) this.#readTop(token);
 		return this.#table;
 	}
 
 	//#region Top level
-	#readProgram(): void {
-		const stream = this.#stream;
-		while (this.#isFrom()) this.#readImport();
-		while (stream.current() !== null) {
-			if (this.#isFrom() && stream.peek(1)?.type === TokenType.string) {
-				this.#readImport().reject("An import must be at the top of the file");
-				continue;
-			}
-			if (this.#isFunctionDeclaration()) {
-				this.#readFunctionDeclaration();
-				continue;
-			}
-			if (this.#isVariableDeclaration()) {
-				const name = stream.current();
-				if (name !== null) this.#table.addGlobal(name);
-				this.#readVariableDeclaration(0, Number.MAX_SAFE_INTEGER);
-				stream.skipSemicolon();
-				continue;
-			}
-			stream.advance();
+	#readTop(token: Token): void {
+		const reader = this.#reader;
+		const next = reader.peek(1);
+		if (this.#isImport() && next?.type === TokenType.string) return this.#readImport().reject("An import must be at the top of the file");
+		if (reader.isName() && next?.value === "(") return this.#readFunction(token);
+		if (!this.#isVariable()) {
+			reader.advance();
+			return;
 		}
+		this.#table.addGlobal(token);
+		this.#readVariable(token, Cursor.end);
 	}
 
-	#isFunctionDeclaration(): boolean {
-		const stream = this.#stream;
-		const current = stream.current();
-		const next = stream.peek(1);
-		return current !== null && next !== null && current.type === TokenType.identifier && next.type === TokenType.bracket && next.value === "(";
-	}
-
-	#isVariableDeclaration(): boolean {
-		const stream = this.#stream;
-		const current = stream.current();
-		const next = stream.peek(1);
-		return current !== null && next !== null && current.type === TokenType.identifier && next.type === TokenType.identifier && current.span.begin.line === next.span.begin.line;
+	#isVariable(): boolean {
+		const reader = this.#reader;
+		return reader.isName() && reader.isName(1) && reader.peek()?.span.start.line === reader.peek(1)?.span.start.line;
 	}
 	//#endregion
 	//#region Import
-	#isFrom(): boolean {
-		const token = this.#stream.current();
-		return token !== null && token.type === TokenType.keyword && token.value === "from";
-	}
-
-	#isAt(type: TokenType, value: string): boolean {
-		const token = this.#stream.current();
-		return token !== null && token.type === type && token.value === value;
+	#isImport(): boolean {
+		const token = this.#reader.peek();
+		return token?.type === TokenType.keyword && token.value === "from";
 	}
 
 	#readImport(): ImportDefinition {
-		const stream = this.#stream;
-		const begin = stream.advance();
-		if (begin === null) throw new ReferenceError("Import keyword is missing");
-		const definition = new ImportDefinition(begin);
+		const definition = new ImportDefinition(ReferenceError.suppress(this.#reader.advance(), "Import keyword is missing"));
 		this.#table.addImport(definition);
-		this.#readImportParts(definition);
+		this.#readParts(definition);
 		if (!definition.isComplete) this.#skipLine(definition);
 		return definition;
 	}
 
-	#readImportParts(definition: ImportDefinition): void {
-		const stream = this.#stream;
-		const source = stream.current();
-		if (source === null || source.type !== TokenType.string) return definition.expect("module name");
+	#readParts(definition: ImportDefinition): void {
+		const reader = this.#reader;
+		const source = reader.peek();
+		if (source?.type !== TokenType.string) return definition.expect("module name");
 		definition.readSource(source);
-		stream.advance();
-		if (!this.#readPart(definition, TokenType.keyword, "use")) return;
-		if (!this.#readPart(definition, TokenType.bracket, "{")) return;
-		while (true) {
-			const member = stream.current();
-			const next = stream.peek(1);
-			if (member === null || member.type !== TokenType.identifier) return definition.expect("type name");
-			if (next !== null && next.type === TokenType.bracket && next.value === "(") return definition.expect("}");
+		reader.advance();
+		if (!this.#readPart(definition, "use") || !this.#readPart(definition, "{")) return;
+		do {
+			const member = reader.peek();
+			if (member?.type !== TokenType.identifier) return definition.expect("type name");
+			if (reader.peek(1)?.value === "(") return definition.expect("}");
 			definition.readMember(member);
-			stream.advance();
-			if (!this.#isAt(TokenType.separator, ",")) break;
-			this.#readPart(definition, TokenType.separator, ",");
-		}
-		if (!this.#readPart(definition, TokenType.bracket, "}")) return;
-		this.#readPart(definition, TokenType.separator, ";");
+			reader.advance();
+		} while (reader.isAt(",") && this.#readPart(definition, ","));
+		if (this.#readPart(definition, "}")) this.#readPart(definition, ";");
 	}
 
-	#readPart(definition: ImportDefinition, type: TokenType, value: string): boolean {
-		const stream = this.#stream;
-		const token = stream.current();
-		if (token === null || !this.#isAt(type, value)) {
-			definition.expect(value);
-			return false;
-		}
-		definition.read(token);
-		stream.advance();
-		return true;
+	#readPart(definition: ImportDefinition, value: string): boolean {
+		const token = this.#reader.take(value);
+		if (token !== null) definition.read(token);
+		else definition.expect(value);
+		return token !== null;
 	}
 
 	#skipLine(definition: ImportDefinition): void {
-		const stream = this.#stream;
+		const reader = this.#reader;
 		const { line } = definition.end;
-		while (true) {
-			const token = stream.current();
-			if (token === null) return;
-			const isClosing = token.value === "}" || token.value === ";";
-			if (token.span.begin.line !== line && !isClosing) return;
+		for (let token = reader.peek(); token !== null; token = reader.peek()) {
+			const { value, span } = token;
+			if (span.start.line !== line && value !== "}" && value !== ";") return;
 			definition.read(token);
-			stream.advance();
-			if (token.value === ";") return;
+			reader.advance();
+			if (value === ";") return;
 		}
 	}
 	//#endregion
-	//#region Function declaration
-	#readFunctionDeclaration(): void {
-		const stream = this.#stream;
+	//#region Function
+	#readFunction(name: Token): void {
 		const reader = this.#reader;
-		const table = this.#table;
-		const nameToken = stream.advance();
-		if (nameToken === null) return;
-		const params = reader.readParams();
-		const result = reader.readType();
-
-		const bodyOpen = stream.current();
-		const bodyStart = bodyOpen?.span.begin.line ?? 0;
-		const isBlock = bodyOpen !== null && bodyOpen.type === TokenType.bracket && bodyOpen.value === "{";
-		if (!isBlock) {
-			this.#readStatement(bodyStart, Number.MAX_SAFE_INTEGER);
-			const bodyEnd = stream.peek(-1)?.span.end.line ?? bodyStart;
-			this.#addParameters(params, nameToken.span.begin.line, bodyEnd);
-			table.addFunction(new FunctionDefinition(nameToken.value, params, result, "@Workspace", FunctionDefinition.scopeSpan(nameToken.span.begin.line, bodyEnd)));
-			return;
+		reader.advance();
+		const parameters = reader.readParameters();
+		this.#table.addFunction(new FunctionDefinition(name.value, parameters, reader.readType(), LanguageVersion.workspace));
+		const { end: start } = name.span;
+		if (reader.isAt("{")) {
+			this.#addParameters(parameters, new Span(start, reader.findClosing()));
+			return this.#readBlock();
 		}
+		this.#readStatement(Cursor.end);
+		const last = reader.peek(-1) ?? name;
+		this.#addParameters(parameters, new Span(start, last.value === ";" ? last.span.start : last.span.end));
+	}
 
-		const bodyEnd = stream.findMatchingBrace();
-
-		table.addFunction(new FunctionDefinition(nameToken.value, params, result, "@Workspace", FunctionDefinition.scopeSpan(nameToken.span.begin.line, bodyEnd)));
-
-		stream.advance();
-		this.#readBlock(params, bodyStart, bodyEnd);
-		const closing = stream.current();
-		if (closing !== null && closing.type === TokenType.bracket && closing.value === "}") stream.advance();
+	#addParameters(parameters: readonly Declaration[], scope: Span): void {
+		for (const parameter of parameters) this.#table.addVariable(new VariableDefinition(parameter, scope));
 	}
 	//#endregion
-	//#region Block and statements
-	#readBlock(parameters: ParameterDefinition[], blockStart: number, blockEnd: number): void {
-		const stream = this.#stream;
-		this.#addParameters(parameters, blockStart, blockEnd);
-		while (true) {
-			const token = stream.current();
-			if (token === null || (token.type === TokenType.bracket && token.value === "}")) break;
-			this.#readStatement(blockStart, blockEnd);
-		}
-	}
-
-	#addParameters(parameters: ParameterDefinition[], begin: number, end: number): void {
-		for (const { name, typeName } of parameters) this.#table.addVariable(new VariableDefinition(name, typeName, FunctionDefinition.scopeSpan(begin, end), null));
-	}
-
-	#readStatement(scopeStart: number, scopeEnd: number): void {
-		const stream = this.#stream;
-		if (this.#isVariableDeclaration()) {
-			this.#readVariableDeclaration(scopeStart, scopeEnd);
-			stream.skipSemicolon();
-			return;
-		}
-
-		const token = stream.current();
+	//#region Statement
+	#readStatement(end: Cursor): void {
+		const reader = this.#reader;
+		const token = reader.peek();
 		if (token === null) return;
-
-		if (token.type === TokenType.keyword) {
-			switch (token.value) {
-			case "if": this.#readIf(scopeStart, scopeEnd); return;
-			case "while": this.#readWhile(scopeStart, scopeEnd); return;
-			case "for": this.#readFor(scopeStart, scopeEnd); return;
-			case "return": this.#skipToSemicolon(); return;
-			case "break": stream.advance(); stream.skipSemicolon(); return;
-			case "continue": stream.advance(); stream.skipSemicolon(); return;
-			}
-		}
-
-		if (token.type === TokenType.bracket && token.value === "{") {
-			const blockStart = token.span.begin.line;
-			const blockEnd = stream.findMatchingBrace();
-			stream.advance();
-			this.#readBlock([], blockStart, blockEnd);
-			const closing = stream.current();
-			if (closing !== null && closing.type === TokenType.bracket && closing.value === "}") stream.advance();
-			return;
-		}
-
-		if (token.type === TokenType.separator && token.value === ";") {
-			stream.advance();
-			return;
-		}
-
-		this.#skipToSemicolon();
-	}
-	//#endregion
-	//#region Control flow
-	#readIf(scopeStart: number, scopeEnd: number): void {
-		const stream = this.#stream;
-		stream.advance();
-		this.#skipBalanced("(", ")");
-		this.#readStatement(scopeStart, scopeEnd);
-		const token = stream.current();
-		if (token !== null && token.type === TokenType.keyword && token.value === "else") {
-			stream.advance();
-			this.#readStatement(scopeStart, scopeEnd);
+		if (this.#isVariable()) return this.#readVariable(token, end);
+		switch (token.value) {
+		case "{": return this.#readBlock();
+		case "if": return this.#readIf(end);
+		case "while": return this.#readBranch(end);
+		case "for": return this.#readFor(end);
+		case "break":
+		case "continue": return this.#readJump();
+		default: return this.#skipStatement();
 		}
 	}
 
-	#readWhile(scopeStart: number, scopeEnd: number): void {
-		this.#stream.advance();
-		this.#skipBalanced("(", ")");
-		this.#readStatement(scopeStart, scopeEnd);
-	}
-
-	#readFor(scopeStart: number, scopeEnd: number): void {
-		const stream = this.#stream;
-		stream.advance();
-		const open = stream.current();
-		if (open === null || !(open.type === TokenType.bracket && open.value === "(")) {
-			this.#skipToSemicolon();
-			return;
-		}
-		stream.advance();
-
-		let name = String.empty;
-		let typeName = String.empty;
-
-		const nameToken = stream.current();
-		if (nameToken !== null && nameToken.type === TokenType.identifier) {
-			name = nameToken.value;
-			stream.advance();
-			typeName = this.#reader.readType();
-			const inKeyword = stream.current();
-			if (inKeyword !== null && inKeyword.type === TokenType.keyword && inKeyword.value === "in") stream.advance();
-		}
-
-		this.#skipToClose("(", ")");
-
-		const bodyToken = stream.current();
-		const hasBody = bodyToken !== null && bodyToken.type === TokenType.bracket && bodyToken.value === "{";
-		const bodyEnd = hasBody ? stream.findMatchingBrace() : scopeEnd;
-
-		if (!String.isEmpty(name)) this.#table.addVariable(new VariableDefinition(name, typeName, FunctionDefinition.scopeSpan(bodyToken?.span.begin.line ?? 0, bodyEnd), null));
-
-		this.#readStatement(scopeStart, scopeEnd);
-	}
-	//#endregion
-	//#region Declarations
-	#readVariableDeclaration(scopeStart: number, scopeEnd: number): void {
-		const stream = this.#stream;
+	#readBlock(): void {
 		const reader = this.#reader;
-		const nameToken = stream.advance();
-		if (nameToken === null) return;
-		const typeName = reader.readType();
-
-		const colon = stream.current();
-		if (colon !== null && colon.type === TokenType.operator && colon.value === ":") {
-			stream.advance();
-			this.#skipToSemicolon();
-		}
-
-		this.#table.addVariable(new VariableDefinition(nameToken.value, typeName, FunctionDefinition.scopeSpan(nameToken.span.begin.line, scopeEnd), null));
-	}
-	//#endregion
-	//#region Utilities
-	#skipToSemicolon(): void {
-		const stream = this.#stream;
-		while (true) {
-			const token = stream.current();
-			if (token === null) return;
-			if (token.type === TokenType.separator && token.value === ";") { stream.advance(); return; }
-			if (token.type === TokenType.bracket && token.value === "}") return;
-			stream.advance();
-		}
+		const end = reader.findClosing();
+		reader.advance();
+		while (!reader.isEnd && reader.take("}") === null) this.#readStatement(end);
 	}
 
-	#skipToClose(open: string, close: string): void {
-		let depth = 1;
-		const stream = this.#stream;
-		while (depth > 0) {
-			const token = stream.current();
-			if (token === null) break;
-			if (token.type === TokenType.bracket && token.value === open) depth++;
-			if (token.type === TokenType.bracket && token.value === close) depth--;
-			stream.advance();
+	#readVariable(token: Token, end: Cursor): void {
+		const reader = this.#reader;
+		const declaration = reader.readDeclaration();
+		if (reader.take(":") !== null) this.#skipStatement();
+		reader.take(";");
+		if (declaration !== null) this.#table.addVariable(new VariableDefinition(declaration, new Span(token.span.end, end)));
+	}
+
+	#readIf(end: Cursor): void {
+		this.#readBranch(end);
+		if (this.#reader.take("else") !== null) this.#readStatement(end);
+	}
+
+	#readBranch(end: Cursor): void {
+		const reader = this.#reader;
+		reader.advance();
+		if (reader.take("(") !== null) this.#skipGroup();
+		this.#readStatement(end);
+	}
+
+	#readFor(end: Cursor): void {
+		const reader = this.#reader;
+		reader.advance();
+		if (reader.take("(") === null) return this.#skipStatement();
+		const start = reader.peek()?.span.end ?? end;
+		const variable = reader.readDeclaration();
+		this.#skipGroup();
+		const scope = new Span(start, reader.isAt("{") ? reader.findClosing() : end);
+		if (variable !== null) this.#table.addVariable(new VariableDefinition(variable, scope));
+		this.#readStatement(end);
+	}
+
+	#readJump(): void {
+		const reader = this.#reader;
+		reader.advance();
+		reader.take(";");
+	}
+
+	#skipStatement(): void {
+		const reader = this.#reader;
+		while (!reader.isEnd && !reader.isAt("}")) {
+			if (reader.advance()?.value === ";") return;
 		}
 	}
 
-	#skipBalanced(open: string, close: string): void {
-		const stream = this.#stream;
-		const first = stream.current();
-		if (first === null || !(first.type === TokenType.bracket && first.value === open)) return;
-		stream.advance();
-		this.#skipToClose(open, close);
+	#skipGroup(): void {
+		const reader = this.#reader;
+		for (let depth = 1; depth > 0 && !reader.isEnd;) {
+			const token = reader.advance();
+			if (token?.value === "(") depth++;
+			if (token?.value === ")") depth--;
+		}
 	}
 	//#endregion
 }

@@ -11,29 +11,24 @@ class ExtensionController {
 	#client: LanguageClient | null = null;
 
 	static get instance(): ExtensionController {
-		if (ExtensionController.#instance === null) {
-			ExtensionController.#instance = new ExtensionController();
-		}
-		return ExtensionController.#instance;
+		return ExtensionController.#instance ??= new ExtensionController();
 	}
 
 	start(context: ExtensionContext): void {
 		const module = context.asAbsolutePath(Path.join("dist", "controllers", "server.js"));
-		const serverOptions: ServerOptions = {
+		const options: ServerOptions = {
 			run: { module, transport: TransportKind.ipc },
 			debug: { module, transport: TransportKind.ipc, options: { execArgv: ["--nolazy", "--inspect=6009"] } }
 		};
-		const clientOptions: LanguageClientOptions = {
+		const options2: LanguageClientOptions = {
 			documentSelector: [{ scheme: "file", language: "qrz" }, { scheme: "untitled", language: "qrz" }]
 		};
-		const client = this.#client = new LanguageClient("quartzLanguageServer", "Quartz Language Server", serverOptions, clientOptions);
+		const client = this.#client = new LanguageClient("quartzLanguageServer", "Quartz Language Server", options, options2);
 		void client.start();
 	}
 
 	async stop(): Promise<void> {
-		const client = this.#client;
-		if (client === null) return;
-		await client.stop();
+		await this.#client?.stop();
 	}
 }
 //#endregion

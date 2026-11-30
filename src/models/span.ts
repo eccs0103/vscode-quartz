@@ -1,78 +1,51 @@
 "use strict";
 
 import "adaptive-extender/core";
-import { Position, Range } from "vscode-languageserver-types";
-
-const { min } = Math;
+import { type Position, type Range } from "vscode-languageserver-types";
 
 //#region Cursor
-export class Cursor {
-	line: number;
-	column: number;
+export class Cursor implements Position {
+	static #start: Cursor = new Cursor(0, 0);
+	static #end: Cursor = new Cursor(Number.MAX_SAFE_INTEGER, 0);
 
-	constructor(line: number, column: number) {
+	line: number;
+	character: number;
+
+	constructor(line: number, character: number) {
 		this.line = line;
-		this.column = column;
+		this.character = character;
+	}
+
+	static get start(): Cursor { return Cursor.#start; }
+	static get end(): Cursor { return Cursor.#end; }
+
+	compareTo(other: Cursor): number {
+		if (this.line !== other.line) return this.line - other.line;
+		return this.character - other.character;
 	}
 
 	isBefore(other: Cursor): boolean {
-		if (this.line !== other.line) return this.line < other.line;
-		return this.column < other.column;
-	}
-
-	isAt(other: Cursor): boolean {
-		return this.line === other.line && this.column === other.column;
-	}
-
-	toPosition(): Position {
-		const { line, column: character } = this;
-		return { line, character };
-	}
-
-	static fromOffset(text: string, offset: number): Cursor {
-		let line = 0;
-		let column = 0;
-		for (let index = 0; index < min(offset, text.length); index++) {
-			if (text[index] !== "\n") {
-				column++;
-				continue;
-			}
-			line++;
-			column = 0;
-		}
-		return new Cursor(line, column);
+		return this.compareTo(other) < 0;
 	}
 }
 //#endregion
 
 //#region Span
-export class Span {
-	begin: Cursor;
+export class Span implements Range {
+	start: Cursor;
 	end: Cursor;
 
 	constructor(start: Cursor, end: Cursor) {
-		this.begin = start;
+		this.start = start;
 		this.end = end;
 	}
 
-	contains(line: number): boolean;
-	contains(cursor: Cursor): boolean;
-	contains(target: number | Cursor): boolean {
-		if (typeof target === "number") return this.begin.line <= target && target <= this.end.line;
-		const cursor = target;
-		if (cursor.isBefore(this.begin)) return false;
-		if (this.end.isBefore(cursor)) return false;
-		return true;
+	contains(cursor: Cursor): boolean {
+		return !cursor.isBefore(this.start) && !this.end.isBefore(cursor);
 	}
 
-	get isEmpty(): boolean {
-		return this.begin.isAt(this.end);
-	}
-
-	toRange(): Range {
-		const start = this.begin.toPosition();
-		const end = this.end.toPosition();
-		return { start, end };
+	covers(cursor: Cursor): boolean {
+		return !cursor.isBefore(this.start) && cursor.isBefore(this.end);
 	}
 }
 //#endregion

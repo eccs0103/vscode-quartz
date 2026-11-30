@@ -47,10 +47,9 @@
 		]
 	},
 	"scripts": {
-		"vscode:prepublish": "npm run typecheck && npm run compile",
+		"vscode:prepublish": "npm run typecheck && npm run build",
 		"typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.node.json",
 		"build": "vite build",
-		"compile": "vite build",
 		"watch": "vite build --watch"
 	},
 	"devDependencies": {

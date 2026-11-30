@@ -2,23 +2,29 @@
 
 import "adaptive-extender/node";
 import { Controller, URI } from "adaptive-extender/node";
-import { createConnection, TextDocuments, ProposedFeatures, TextDocumentSyncKind, DidChangeConfigurationNotification, type InitializeParams, type InitializeResult, type DocumentFormattingParams, type CompletionParams, type HoverParams, type FoldingRangeParams, type SignatureHelpParams, CompletionItem, Hover, FoldingRange, type SignatureHelp } from "vscode-languageserver/node.js";
-import { TextDocument, type TextEdit } from "vscode-languageserver-textdocument";
-import { ServiceFactory, ServiceBundle } from "../services/service-factory.js";
+import { createConnection, TextDocuments, ProposedFeatures, TextDocumentSyncKind, DidChangeConfigurationNotification, type InitializeParams, type InitializeResult, type TextDocumentIdentifier } from "vscode-languageserver/node.js";
+import { TextDocument } from "vscode-languageserver-textdocument";
+import { CompletionService } from "../services/completion-service.js";
+import { HoverService } from "../services/hover-service.js";
+import { type Script } from "../services/script.js";
+import { SignatureService } from "../services/signature-service.js";
+import { SymbolService } from "../services/symbol-service.js";
+import { FoldingService } from "../view/folding-service.js";
+import { FormattingService } from "../view/formatting-service.js";
+import { ValidationService } from "../view/validation-service.js";
 
 //#region Language server
+interface Responder<T> {
+	(script: Script): T;
+}
+
 class LanguageServer extends Controller {
 	#connection = createConnection(ProposedFeatures.all);
 	#documents: TextDocuments<TextDocument> = new TextDocuments(TextDocument);
-	#hasConfigCapability = false;
-	#services: ServiceBundle;
+	#isConfigurable = false;
+	#symbols: SymbolService = new SymbolService();
 	#number: string = "latest";
 	#headers: URI = new URI("../../resources/headers/", import.meta.url);
-
-	constructor() {
-		super();
-		this.#services = ServiceFactory.create();
-	}
 
 	async run(): Promise<void> {
 		const connection = this.#connection;
@@ -26,21 +32,22 @@ class LanguageServer extends Controller {
 		connection.onInitialize(event => this.#onInitialize(event));
 		connection.onInitialized(event => this.#onInitialized());
 		connection.onDidChangeConfiguration(event => this.#loadVersion());
-		documents.onDidClose(event => this.#onDidClose(event.document));
+		documents.onDidClose(event => connection.sendDiagnostics({ uri: event.document.uri, diagnostics: [] }));
 		documents.onDidChangeContent(event => this.#sendDiagnostics(event.document));
-		connection.onCompletion(event => this.#onCompletion(event));
-		connection.onSignatureHelp(event => this.#onSignatureHelp(event));
-		connection.onHover(event => this.#onHover(event));
-		connection.onDocumentFormatting(event => this.#onDocumentFormatting(event));
-		connection.onFoldingRanges(event => this.#onFoldingRanges(event));
+		connection.onCompletion(event => this.#respond(event.textDocument, [], script => CompletionService.getCompletions(script, event.position)));
+		connection.onSignatureHelp(event => this.#respond(event.textDocument, null, script => SignatureService.getSignatureHelp(script, event.position)));
+		connection.onHover(event => this.#respond(event.textDocument, null, script => HoverService.getHover(script, event.position)));
+		connection.onDocumentFormatting(event => this.#respond(event.textDocument, [], script => FormattingService.getEdits(script)));
+		connection.onFoldingRanges(event => this.#respond(event.textDocument, [], script => FoldingService.getRanges(script)));
 		documents.listen(connection);
 		connection.listen();
 	}
 
 	#onInitialize(params: InitializeParams): InitializeResult {
-		this.#services.load(this.#headers, this.#number);
-		this.#hasConfigCapability = params.capabilities.workspace?.configuration !== undefined;
-		const hasWorkspaceFolders = params.capabilities.workspace?.workspaceFolders !== undefined;
+		const { workspace } = params.capabilities;
+		this.#symbols.load(this.#headers, this.#number);
+		this.#isConfigurable = workspace?.configuration !== undefined;
+		const hasWorkspaceFolders = workspace?.workspaceFolders !== undefined;
 		const result: InitializeResult = {
 			capabilities: {
 				textDocumentSync: TextDocumentSyncKind.Incremental,
@@ -56,9 +63,8 @@ class LanguageServer extends Controller {
 	}
 
 	#onInitialized(): void {
-		const connection = this.#connection;
-		if (!this.#hasConfigCapability) return;
-		connection.client.register(DidChangeConfigurationNotification.type, undefined);
+		if (!this.#isConfigurable) return;
+		this.#connection.client.register(DidChangeConfigurationNotification.type, undefined);
 		void this.#loadVersion();
 	}
 
@@ -68,51 +74,17 @@ class LanguageServer extends Controller {
 		const number = typeof version === "string" ? version : "latest";
 		if (number === this.#number) return;
 		this.#number = number;
-		if (!this.#services.load(this.#headers, number)) connection.window.showWarningMessage(`Quartz version "${number}" is not supported. The latest version is used.`);
+		if (!this.#symbols.load(this.#headers, number)) connection.window.showWarningMessage(`Quartz version "${number}" is not supported. The latest version is used.`);
 		for (const document of this.#documents.all()) this.#sendDiagnostics(document);
 	}
 
-	#onDidClose(document: TextDocument): void {
-		const { uri } = document;
-		this.#services.symbols.forget(uri);
-		this.#connection.sendDiagnostics({ uri, diagnostics: [] });
-	}
-
 	#sendDiagnostics(document: TextDocument): void {
-		const connection = this.#connection;
-		const uri = document.uri;
-		const diagnostics = this.#services.validation.validate(document);
-		connection.sendDiagnostics({ uri, diagnostics });
+		this.#connection.sendDiagnostics({ uri: document.uri, diagnostics: ValidationService.validate(this.#symbols.open(document)) });
 	}
 
-	#onCompletion(params: CompletionParams): CompletionItem[] {
-		const document = this.#documents.get(params.textDocument.uri);
-		if (document === undefined) return [];
-		return this.#services.completion.getCompletions(document, params.position);
-	}
-
-	#onSignatureHelp(params: SignatureHelpParams): SignatureHelp | null {
-		const document = this.#documents.get(params.textDocument.uri);
-		if (document === undefined) return null;
-		return this.#services.signature.getSignatureHelp(document, params.position);
-	}
-
-	#onHover(params: HoverParams): Hover | null {
-		const document = this.#documents.get(params.textDocument.uri);
-		if (document === undefined) return null;
-		return this.#services.hover.getHover(document, params.position);
-	}
-
-	#onDocumentFormatting(params: DocumentFormattingParams): TextEdit[] {
-		const document = this.#documents.get(params.textDocument.uri);
-		if (document === undefined) return [];
-		return this.#services.formatting.getEdits(document);
-	}
-
-	#onFoldingRanges(params: FoldingRangeParams): FoldingRange[] {
-		const document = this.#documents.get(params.textDocument.uri);
-		if (document === undefined) return [];
-		return this.#services.folding.getRanges(document);
+	#respond<T>({ uri }: TextDocumentIdentifier, fallback: T, responder: Responder<T>): T {
+		const document = this.#documents.get(uri);
+		return document !== undefined ? responder(this.#symbols.open(document)) : fallback;
 	}
 }
 //#endregion

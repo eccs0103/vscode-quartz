@@ -1,49 +1,39 @@
 "use strict";
 
 import "adaptive-extender/core";
-import { TextDocument } from "vscode-languageserver-textdocument";
-import { FoldingRange, FoldingRangeKind } from "vscode-languageserver-types";
-import { TokenType } from "../models/token.js";
-import { Lexer } from "../services/lexer.js";
+import { type FoldingRange, FoldingRangeKind } from "vscode-languageserver-types";
+import { type Script } from "../services/script.js";
 
 //#region Folding service
 export class FoldingService {
-	static #newline: RegExp = /\r?\n/;
 	static #begin: RegExp = /^\s*\/\/\s*#region\b/;
 	static #end: RegExp = /^\s*\/\/\s*#endregion\b/;
 
-	getRanges(document: TextDocument): FoldingRange[] {
-		const text = document.getText();
-		return [...this.#readRegions(text), ...this.#readBlocks(text)].sort((left, right) => left.startLine - right.startLine);
+	static getRanges(script: Script): FoldingRange[] {
+		return [...FoldingService.#readRegions(script), ...FoldingService.#readBlocks(script)].sort((left, right) => left.startLine - right.startLine);
 	}
 
-	#readRegions(text: string): FoldingRange[] {
+	static #readRegions({ text }: Script): FoldingRange[] {
 		const ranges: FoldingRange[] = [];
 		const stack: number[] = [];
-		const lines = text.split(FoldingService.#newline);
-		for (let index = 0; index < lines.length; index++) {
-			if (FoldingService.#begin.test(lines[index])) {
-				stack.push(index);
-				continue;
-			}
-			if (!FoldingService.#end.test(lines[index])) continue;
+		for (const [endLine, line] of text.split("\n").entries()) {
+			if (FoldingService.#begin.test(line)) stack.push(endLine);
+			if (!FoldingService.#end.test(line)) continue;
 			const startLine = stack.pop();
-			if (startLine !== undefined) ranges.push({ startLine, endLine: index, kind: FoldingRangeKind.Region });
+			if (startLine !== undefined) ranges.push({ startLine, endLine, kind: FoldingRangeKind.Region });
 		}
 		return ranges;
 	}
 
-	#readBlocks(text: string): FoldingRange[] {
+	static #readBlocks({ tokens }: Script): FoldingRange[] {
 		const ranges: FoldingRange[] = [];
 		const stack: number[] = [];
-		for (const { type, value, span } of new Lexer().tokenize(text)) {
-			if (type !== TokenType.bracket) continue;
-			const { line } = span.begin;
+		for (const { value, span } of tokens) {
+			const { line } = span.start;
 			if (value === "{") {
 				const previous = ranges.at(-1);
-				if (previous !== undefined && previous.endLine === line) previous.endLine--;
+				if (previous?.endLine === line) previous.endLine--;
 				stack.push(line);
-				continue;
 			}
 			if (value !== "}") continue;
 			const startLine = stack.pop();

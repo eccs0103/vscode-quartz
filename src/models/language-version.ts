@@ -1,20 +1,69 @@
 "use strict";
 
 import "adaptive-extender/core";
+import { Nullable } from "adaptive-extender/core";
+import { GenericType, Substitution } from "./generic-type.js";
+import { Cursor, Span } from "./span.js";
+import { type Declaration, FunctionDefinition, MemberSet, type TypeDefinition, VariableDefinition } from "./symbol-definitions.js";
+import { SymbolTable } from "./symbol-table.js";
 
 //#region Language version
-export class LanguageVersion {
-	static #basic: ReadonlySet<string> = new Set(["true", "false", "null", "if", "else", "while", "for", "in", "continue", "break", "return"]);
-	static #modular: ReadonlySet<string> = new Set(["from", "use"]);
+enum KeywordKind {
+	basic = "Basic",
+	modular = "Modular",
+	reserved = "Reserved"
+}
 
-	#modules: ReadonlyMap<string, readonly string[]>;
+export class LanguageVersion extends SymbolTable {
+	static #global: string = "global";
+	static #workspace: string = "Workspace";
+	static #keywords: Map<string, KeywordKind> = new Map([
+		["if", KeywordKind.basic],
+		["else", KeywordKind.basic],
+		["while", KeywordKind.basic],
+		["for", KeywordKind.basic],
+		["in", KeywordKind.basic],
+		["break", KeywordKind.basic],
+		["continue", KeywordKind.basic],
+		["return", KeywordKind.basic],
+		["use", KeywordKind.modular],
+		["from", KeywordKind.modular],
+		["this", KeywordKind.reserved],
+		["true", KeywordKind.basic],
+		["false", KeywordKind.basic],
+		["null", KeywordKind.basic],
+		["to", KeywordKind.reserved],
+		["as", KeywordKind.reserved],
+		["is", KeywordKind.reserved]
+	]);
 
-	constructor(modules: ReadonlyMap<string, readonly string[]> = new Map()) {
-		this.#modules = modules;
+	#types: Map<string, TypeDefinition> = new Map();
+	#modules: Map<string, string[]> = new Map();
+
+	constructor(headers: Iterable<readonly [string, readonly TypeDefinition[]]> = []) {
+		super();
+		const types = this.#types;
+		for (const [module, definitions] of headers) {
+			for (const definition of definitions) types.set(definition.name, definition);
+			if (module !== LanguageVersion.#global) this.#modules.set(module, definitions.map(({ name }) => name));
+		}
+		const workspace = this.findType(LanguageVersion.#workspace);
+		if (workspace === null) return;
+		const { methods, fields } = workspace.members;
+		for (const { name, parameters, result } of methods) this.addFunction(new FunctionDefinition(name, parameters, result, LanguageVersion.workspace));
+		for (const field of fields) this.addVariable(new VariableDefinition(field, new Span(Cursor.start, Cursor.end)));
 	}
+
+	static get workspace(): string { return `@${LanguageVersion.#workspace}`; }
+	static get keywords(): Iterable<string> { return LanguageVersion.#keywords.keys(); }
 
 	get hasModules(): boolean { return this.#modules.size > 0; }
 	get modules(): Iterable<string> { return this.#modules.keys(); }
+	get types(): string[] { return Array.from(this.#types.keys()).filter(name => name !== LanguageVersion.#workspace); }
+
+	findType(name: string): TypeDefinition | null {
+		return this.#types.get(name) ?? null;
+	}
 
 	findTypes(module: string): readonly string[] | null {
 		return this.#modules.get(module) ?? null;
@@ -27,9 +76,43 @@ export class LanguageVersion {
 		return null;
 	}
 
+	findMembers(type: string): MemberSet | null {
+		const methods = new Map<string, FunctionDefinition>();
+		const fields = new Map<string, Declaration>();
+		const visited = new Set<string>();
+		let next: string | null = type;
+		while (next !== null) {
+			const { base, inner } = GenericType.parse(next);
+			const definition = this.findType(base);
+			// Not simplified: without the visited check, headers whose types inherit each other never end.
+			if (definition === null || visited.has(base)) break;
+			const owner = visited.size === 0 ? type : base;
+			visited.add(base);
+			const { generics, parent, members } = definition;
+			const substitution = new Substitution(generics, inner);
+			for (const method of members.methods) methods.add(method.format(), method.map(substitution, owner));
+			for (const field of members.fields) fields.add(field.name, field.map(substitution));
+			next = Nullable.map(parent, name => substitution.apply(name));
+		}
+		if (visited.size === 0) return null;
+		return new MemberSet(Array.from(methods.values()), Array.from(fields.values()));
+	}
+
 	isKeyword(word: string): boolean {
-		if (LanguageVersion.#basic.has(word)) return true;
-		return this.hasModules && LanguageVersion.#modular.has(word);
+		const kind = LanguageVersion.#keywords.get(word);
+		return kind === KeywordKind.basic || kind === KeywordKind.modular && this.hasModules;
+	}
+
+	static knows(word: string): boolean {
+		return LanguageVersion.#keywords.has(word);
+	}
+
+	static typeOf(literal: string): string | null {
+		if (literal === "true" || literal === "false") return "Boolean";
+		if (literal === "null") return "Null";
+		if (literal.startsWith("\"")) return "String";
+		if (literal.startsWith("'")) return "Character";
+		return /^\d/.test(literal) ? "Number" : null;
 	}
 }
 //#endregion
