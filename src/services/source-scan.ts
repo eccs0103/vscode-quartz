@@ -4,7 +4,7 @@ import "adaptive-extender/core";
 
 //#region Source scan
 export class SourceScan {
-	static #region: RegExp = /\/\/[^\n]*|\/\*[^]*?(\*\/|$)|(["'])((?:\\[^\r\n]|(?!\2)[^\n])*)(\2?)/g;
+	static #region: RegExp = /\/\/[^\n]*|\/\*[^]*?(\*\/|$)|(["'])((?:\\[^\r\n]|(?!\2)[^\r\n])*)(\2?)/g;
 	static #visible: RegExp = /[^\r\n]/g;
 
 	#text: string;
@@ -30,10 +30,7 @@ export class SourceScan {
 	}
 
 	get skeleton(): string {
-		return this.#text.replace(SourceScan.#region, (part: string, close: string | undefined, quote: string | undefined, inner: string, end: string) => {
-			if (quote === undefined) return SourceScan.#blank(part);
-			return `${quote}${" ".repeat(inner.length)}${end}`;
-		});
+		return this.#text.replace(SourceScan.#region, part => part.startsWith("/") ? SourceScan.#blank(part) : part.charAt(0).repeat(part.length));
 	}
 
 	get frozen(): Set<number> {

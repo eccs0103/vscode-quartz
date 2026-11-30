@@ -18,6 +18,8 @@ export enum TokenType {
 
 //#region Token
 export class Token {
+	static #closed: RegExp = /^(["'])(?:\\.|(?!\1)[^\\])*\1$/;
+
 	type: TokenType;
 	value: string;
 	span: Span;
@@ -27,6 +29,8 @@ export class Token {
 		this.value = value;
 		this.span = span;
 	}
+
+	get isClosed(): boolean { return Token.#closed.test(this.value); }
 
 	get depth(): number {
 		switch (this.value) {

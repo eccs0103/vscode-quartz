@@ -17,7 +17,7 @@ export class SignatureService {
 		if (new SourceScan(text.slice(0, offset)).isComment) return null;
 		const scanner = new BackwardScanner(skeleton, offset - 1);
 		if (!scanner.skipToCall()) return null;
-		const activeParameter = new ForwardScanner(skeleton, scanner.cursor + 1).countCommas(offset, -Infinity);
+		const activeParameter = new ForwardScanner(skeleton, scanner.cursor + 1).countCommas(offset);
 		scanner.advance();
 		const overloads = SignatureService.#findOverloads(scanner, new TypeResolver(script, new Cursor(position.line, position.character)));
 		if (overloads.length === 0) return null;

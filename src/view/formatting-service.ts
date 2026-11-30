@@ -2,7 +2,6 @@
 
 import "adaptive-extender/core";
 import { Position, TextEdit } from "vscode-languageserver-types";
-import { type Token } from "../models/token.js";
 import { type Script } from "../services/script.js";
 import { SourceScan } from "../services/source-scan.js";
 
@@ -154,7 +153,7 @@ export class FormattingService {
 
 	static #format({ text, tokens }: Script): string {
 		const groups = Map.groupBy(tokens, ({ span }) => span.start.line);
-		const fixed = new Set([...new SourceScan(text).frozen, ...FormattingService.#findTexts(tokens)]);
+		const fixed = new SourceScan(text).frozen;
 		let level = 0;
 		const lines = text.split(FormattingService.#newline).map((line, index) => {
 			const steps = (groups.get(index) ?? []).map(({ depth }) => depth);
@@ -171,10 +170,6 @@ export class FormattingService {
 		if (String.isEmpty(line)) return line;
 		const isComment = line.startsWith("//") || line.startsWith("/*");
 		return "\t".repeat(indent) + (isComment ? line : new LineFormatter(line).format());
-	}
-
-	static #findTexts(tokens: readonly Token[]): number[] {
-		return tokens.filter(({ span }) => span.start.line !== span.end.line).flatMap(({ span }) => Array.range(span.start.line, span.end.line + 1));
 	}
 }
 //#endregion

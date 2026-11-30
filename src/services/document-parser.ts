@@ -61,7 +61,7 @@ export class DocumentParser {
 	#readParts(definition: ImportDefinition): void {
 		const reader = this.#reader;
 		const source = reader.peek();
-		if (source?.type !== TokenType.string) return definition.expect("module name");
+		if (source?.type !== TokenType.string || !source.isClosed) return definition.expect("module name");
 		definition.readSource(source);
 		reader.advance();
 		if (!this.#readPart(definition, "use") || !this.#readPart(definition, "{")) return;

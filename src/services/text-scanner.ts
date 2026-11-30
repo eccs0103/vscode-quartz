@@ -6,6 +6,7 @@ import "adaptive-extender/core";
 export class TextScanner {
 	static #name: RegExp = /\w/;
 	static #space: RegExp = /\s/;
+	static #quote: RegExp = /["']/;
 
 	#text: string;
 	#cursor: number;
@@ -42,6 +43,10 @@ export class TextScanner {
 
 	skipSpace(): void {
 		this.skip(TextScanner.#space);
+	}
+
+	skipString(): void {
+		this.skip(TextScanner.#quote);
 	}
 
 	skipName(): void {
@@ -97,16 +102,9 @@ export class BackwardScanner extends TextScanner {
 		case ")": this.skipPaired(")", "("); break;
 		case "]": this.skipPaired("]", "["); break;
 		case "\"":
-		case "'": return this.#skipString(this.char);
+		case "'": return this.skipString();
 		}
 		this.skipName();
-	}
-
-	// Not simplified: an unclosed string may continue on the next line, so it is skipped to its opening quote.
-	#skipString(quote: string): void {
-		do this.advance();
-		while (!this.isEnd && (!this.isAt(quote) || (quote === "\"" && this.text.charAt(this.cursor - 1) === "\\")));
-		this.advance();
 	}
 
 	skipToCall(): boolean {
@@ -141,10 +139,7 @@ export class ForwardScanner extends TextScanner {
 		switch (this.char) {
 		case "(": return this.skipPaired("(", ")");
 		case "\"":
-		case "'": {
-			this.#skipString(this.text.length);
-			return this.advance();
-		}
+		case "'": return this.skipString();
 		default: return this.#skipWord();
 		}
 	}
@@ -180,36 +175,24 @@ export class ForwardScanner extends TextScanner {
 		if (!this.isAt("(")) return null;
 		this.advance();
 		const start = this.cursor;
-		const commas = this.countCommas(this.text.length, 0);
+		const commas = this.countCommas(this.text.length);
 		return String.isWhitespace(this.text.slice(start, this.cursor)) ? 0 : commas + 1;
 	}
 
-	countCommas(end: number, floor: number): number {
+	countCommas(end: number): number {
 		let depth = 0;
 		let commas = 0;
 		for (; this.cursor < end; this.advance()) {
 			switch (this.char) {
-			case "\"":
-			case "'": this.#skipString(end); break;
 			case "(":
 			case "[": depth++; break;
 			case ")":
 			case "]": depth--; break;
 			case ",": if (depth === 0) commas++; break;
 			}
-			if (depth < floor) break;
+			if (depth < 0) break;
 		}
 		return commas;
-	}
-
-	// Not simplified: an unclosed string may continue on the next line, so its commas are not counted as arguments.
-	#skipString(end: number): void {
-		const quote = this.char;
-		this.advance();
-		while (this.cursor < end && !this.isAt(quote)) {
-			if (this.isAt("\\")) this.advance();
-			this.advance();
-		}
 	}
 }
 //#endregion

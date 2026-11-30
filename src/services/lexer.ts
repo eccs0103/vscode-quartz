@@ -7,7 +7,7 @@ import { Token, TokenType } from "../models/token.js";
 
 //#region Lexer
 export class Lexer {
-	static #pattern: RegExp = /\s+|\/\/[^\n\r]*|\/\*[\s\S]*?\*\/|(\d+(?:\.\d+)?)|("(?:[^"\\]|\\.)*")|('(?:[^'\\]|\\.)+')|([><!]=?|[=+\-*/%:?&|.])|([A-Za-z_]\w*)|([(){}[\]])|([;,])/g;
+	static #pattern: RegExp = /\s+|\/\/[^\n\r]*|\/\*[\s\S]*?\*\/|(\d+(?:\.\d+)?)|("(?:\\.|[^"\r\n])*"?)|('(?:\\.|[^'\r\n])*'?)|([><!]=?|[=+\-*/%:?&|.])|([A-Za-z_]\w*)|([(){}[\]])|([;,])/g;
 	static #types: readonly TokenType[] = [TokenType.number, TokenType.string, TokenType.character, TokenType.operator, TokenType.identifier, TokenType.bracket, TokenType.separator];
 
 	static tokenize(code: string, version: LanguageVersion): Token[] {
