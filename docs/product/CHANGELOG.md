@@ -13,3 +13,4 @@ All notable changes to this product vision are documented in this file. The form
 - [0005](decisions/0005-each-quartz-version-has-its-own-built-in-types-in-the-extension.md) Each Quartz version has its own built-in types in the extension
 - [0006](decisions/0006-an-operation-on-a-value-that-may-be-null-is-an-error-until-checked.md) An operation on a value that may be null is an error until checked
 - [0007](decisions/0007-spaces-and-line-breaks-do-not-change-what-the-editor-understands-or-suggests.md) Spaces and line breaks do not change what the editor understands or suggests
+- [0008](decisions/0008-a-variable-may-have-its-name-and-its-type-on-two-lines.md) A variable may have its name and its type on two lines

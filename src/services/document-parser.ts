@@ -41,7 +41,7 @@ export class DocumentParser {
 
 	#isVariable(): boolean {
 		const reader = this.#reader;
-		return reader.isName() && reader.isName(1) && reader.peek()?.span.start.line === reader.peek(1)?.span.start.line;
+		return reader.isName() && reader.isName(1);
 	}
 	//#endregion
 	//#region Import

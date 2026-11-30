@@ -31,3 +31,4 @@ Updated 2026-11-30 · [Decisions](decisions/README.md) · [Changelog](CHANGELOG.
 3. Words reserved for later are already suggested ([0004](decisions/0004-words-reserved-for-later-are-already-suggested.md)).
 4. Each Quartz version has its own built-in types in the extension ([0005](decisions/0005-each-quartz-version-has-its-own-built-in-types-in-the-extension.md)).
 5. Spaces and line breaks do not change what the editor understands or suggests ([0007](decisions/0007-spaces-and-line-breaks-do-not-change-what-the-editor-understands-or-suggests.md)).
+6. A variable may have its name and its type on two lines ([0008](decisions/0008-a-variable-may-have-its-name-and-its-type-on-two-lines.md)).

@@ -11,3 +11,4 @@ One record per product decision, in the [MADR 4.0](https://adr.github.io/madr/) 
 | [0005](0005-each-quartz-version-has-its-own-built-in-types-in-the-extension.md)              | 2026-11-30 | Each Quartz version has its own built-in types in the extension              | accepted   | project author |
 | [0006](0006-an-operation-on-a-value-that-may-be-null-is-an-error-until-checked.md)           | 2026-11-30 | An operation on a value that may be null is an error until checked           | proposed   | project author |
 | [0007](0007-spaces-and-line-breaks-do-not-change-what-the-editor-understands-or-suggests.md) | 2026-11-30 | Spaces and line breaks do not change what the editor understands or suggests | accepted   | project author |
+| [0008](0008-a-variable-may-have-its-name-and-its-type-on-two-lines.md)                       | 2026-11-30 | A variable may have its name and its type on two lines                       | accepted   | project author |
