@@ -1,0 +1,33 @@
+# Product vision
+
+> For people who write [Quartz](https://github.com/eccs0103/quartz) scripts, Quartz language is a VS Code extension that colours, formats, checks and completes their code.
+
+Updated 2026-11-30 · [Decisions](decisions/README.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+
+## Target users
+
+- Script authors who write `.qrz` files in VS Code.
+
+## Needs
+
+- See what a value offers without leaving the editor.
+- Find naming and import mistakes before running the script.
+
+## Product
+
+- Syntax colours, formatting and folding.
+- Suggestions, hovers and parameter hints that know the types.
+- Warnings for names and errors for imports.
+- A choice of the Quartz version a script is written for.
+
+## Business goals
+
+- Free and open source under AGPL-3.0 ([0001](decisions/0001-the-extension-is-free-and-open-source-under-agpl-3-0.md)).
+
+## Rules in force
+
+1. The extension is free and open source under AGPL-3.0 ([0001](decisions/0001-the-extension-is-free-and-open-source-under-agpl-3-0.md)).
+2. Names that break the Quartz style get a warning with a suggestion ([0002](decisions/0002-names-that-break-the-quartz-style-get-a-warning-with-a-suggestion.md)).
+3. Words reserved for later are already suggested ([0004](decisions/0004-words-reserved-for-later-are-already-suggested.md)).
+4. Each Quartz version has its own built-in types in the extension ([0005](decisions/0005-each-quartz-version-has-its-own-built-in-types-in-the-extension.md)).
+5. Spaces and line breaks do not change what the editor understands or suggests ([0007](decisions/0007-spaces-and-line-breaks-do-not-change-what-the-editor-understands-or-suggests.md)).
