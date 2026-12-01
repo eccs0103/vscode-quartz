@@ -22,7 +22,7 @@ export class SignatureService {
 		return { signatures: overloads.map(overload => SignatureService.#toInformation(overload)), activeSignature, activeParameter };
 	}
 
-	static #findOverloads(reader: BackwardReader, resolver: TypeResolver): FunctionDefinition[] {
+	static #findOverloads(reader: BackwardReader, resolver: TypeResolver): readonly FunctionDefinition[] {
 		const name = reader.takeWord();
 		if (name === null) return [];
 		if (!reader.isAt(".")) return resolver.findFunctions(name.value);

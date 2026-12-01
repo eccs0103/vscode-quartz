@@ -9,19 +9,29 @@ import { type Token } from "./token.js";
 export class SymbolTable {
 	#functions: FunctionDefinition[] = [];
 	#variables: VariableDefinition[] = [];
+	#overloads: Map<string, FunctionDefinition[]> = new Map();
+	#shadows: Map<string, VariableDefinition[]> = new Map();
 
 	get functions(): readonly FunctionDefinition[] { return this.#functions; }
 
 	addFunction(definition: FunctionDefinition): void {
+		const { name } = definition;
+		const overloads = this.#overloads;
 		this.#functions.push(definition);
+		overloads.add(name, []);
+		overloads.get(name)?.push(definition);
 	}
 
 	addVariable(definition: VariableDefinition): void {
+		const { name } = definition;
+		const shadows = this.#shadows;
 		this.#variables.push(definition);
+		shadows.add(name, []);
+		shadows.get(name)?.push(definition);
 	}
 
-	findFunctions(name: string): FunctionDefinition[] {
-		return this.#functions.filter(definition => definition.name === name);
+	findFunctions(name: string): readonly FunctionDefinition[] {
+		return this.#overloads.get(name) ?? [];
 	}
 
 	findVariables(offset: number): VariableDefinition[] {
@@ -29,11 +39,11 @@ export class SymbolTable {
 	}
 
 	findVariable(name: string, offset: number): VariableDefinition | null {
-		return this.findVariables(offset).find(variable => variable.name === name) ?? null;
+		return this.#shadows.get(name)?.findLast(variable => variable.isInScope(offset)) ?? null;
 	}
 
 	declares(name: string): boolean {
-		return [...this.#variables, ...this.#functions].some(definition => definition.name === name);
+		return this.#shadows.has(name) || this.#overloads.has(name);
 	}
 }
 //#endregion

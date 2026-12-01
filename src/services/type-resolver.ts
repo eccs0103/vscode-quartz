@@ -32,7 +32,7 @@ export class TypeResolver {
 	}
 
 	members(index: number): MemberSet | null {
-		return Nullable.map(this.typeAt(index), type => this.#script.version.findMembers(type));
+		return Nullable.map(this.typeAt(index), type => this.#script.findMembers(type));
 	}
 
 	typeAt(index: number): GenericType | null {
@@ -103,7 +103,7 @@ export class TypeResolver {
 		return definition === null || definition.isTemplate ? null : new GenericType(name);
 	}
 
-	findFunctions(name: string): FunctionDefinition[] {
+	findFunctions(name: string): readonly FunctionDefinition[] {
 		const { version, table } = this.#script;
 		const functions = version.findFunctions(name);
 		return functions.length > 0 ? functions : table.findFunctions(name);

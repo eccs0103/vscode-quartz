@@ -51,13 +51,13 @@ export class HoverService {
 	}
 
 	static #ofOperator(resolver: TypeResolver, index: number): string | null {
-		const { tokens, version } = resolver.script;
-		const { value } = tokens[index];
+		const { script } = resolver;
+		const { value } = script.tokens[index];
 		const left = resolver.typeAt(index - 1);
 		const right = HoverService.#typeAfter(resolver, index + 1);
 		if (right === null) return null;
 		const owner = left ?? right;
-		const members = version.findMembers(owner);
+		const members = script.findMembers(owner);
 		const method = left !== null ? members?.findBinary(value, right) : members?.findUnary(value);
 		return Nullable.map(method ?? null, definition => HoverService.#toMarkdown(definition.format(owner.toString())));
 	}
@@ -98,12 +98,12 @@ export class HoverService {
 	}
 
 	static #typeAfter(resolver: TypeResolver, index: number): GenericType | null {
-		const { tokens, version } = resolver.script;
-		const reader = new ForwardReader(tokens, index);
+		const { script } = resolver;
+		const reader = new ForwardReader(script.tokens, index);
 		const operator = reader.peek()?.value ?? String.empty;
 		if (/^[-+!]$/.test(operator)) {
 			const operand = HoverService.#typeAfter(resolver, index + 1);
-			const members = Nullable.map(operand, type => version.findMembers(type));
+			const members = Nullable.map(operand, type => script.findMembers(type));
 			return Nullable.map(members, set => set.findUnary(operator)?.result ?? operand);
 		}
 		reader.skipOperand();

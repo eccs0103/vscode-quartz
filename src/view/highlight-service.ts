@@ -21,6 +21,7 @@ export class HighlightService {
 		if (isHeader) return;
 		const visible = new Span(document.offsetAt(start), document.offsetAt(end));
 		for (const [index, token] of tokens.entries()) {
+			if (token.start > visible.end) break;
 			if (!visible.contains(token.start)) continue;
 			const resolver = new TypeResolver(script, token.end);
 			if (!resolver.isOperation(index)) continue;

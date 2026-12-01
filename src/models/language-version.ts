@@ -39,13 +39,17 @@ export class LanguageVersion extends SymbolTable {
 
 	#types: Map<string, TypeDefinition> = new Map();
 	#modules: Map<string, string[]> = new Map();
+	#owners: Map<string, string> = new Map();
 
 	constructor(headers: Iterable<readonly [string, readonly TypeDefinition[]]> = []) {
 		super();
 		const types = this.#types;
+		const owners = this.#owners;
 		for (const [module, definitions] of headers) {
 			for (const definition of definitions) types.set(definition.name, definition);
-			if (module !== LanguageVersion.#global) this.#modules.set(module, definitions.map(({ name }) => name));
+			if (module === LanguageVersion.#global) continue;
+			this.#modules.set(module, definitions.map(({ name }) => name));
+			for (const { name } of definitions) owners.add(name, module);
 		}
 		const workspace = this.findType(LanguageVersion.#workspace);
 		if (workspace === null) return;
@@ -69,10 +73,7 @@ export class LanguageVersion extends SymbolTable {
 	}
 
 	findModule(type: string): string | null {
-		for (const [module, types] of this.#modules) {
-			if (types.includes(type)) return module;
-		}
-		return null;
+		return this.#owners.get(type) ?? null;
 	}
 
 	findMembers(type: GenericType): MemberSet | null {

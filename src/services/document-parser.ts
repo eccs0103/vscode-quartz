@@ -276,11 +276,7 @@ export class DocumentParser {
 	get #isGeneric(): boolean { return this.#reader.isEnd && this.#last.isGeneric; }
 	get #placeType(): Place { return this.#reader.isEnd ? this.#last.type : Place.none; }
 	get #placeValue(): Place { return this.#reader.isEnd ? this.#last.value : Place.none; }
-
-	get #placeStatement(): Place {
-		const place = Place.value.with("if", "while", "for", "return");
-		return this.#loops > 0 ? place.with("break", "continue") : place;
-	}
+	get #placeStatement(): Place { return this.#loops > 0 ? Place.loop : Place.statement; }
 	//#endregion
 }
 //#endregion

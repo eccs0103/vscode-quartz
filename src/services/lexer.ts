@@ -11,9 +11,10 @@ export class Lexer {
 
 	static tokenize(code: string, version: LanguageVersion): Token[] {
 		return Array.from(code.matchAll(Lexer.#pattern), (match) => {
-			const [value, ...groups] = match;
-			const type = Lexer.#types[groups.findIndex(group => group !== undefined)];
-			return new Token(version.isKeyword(value) ? TokenType.keyword : type, value, match.index);
+			const [value] = match;
+			const type = Lexer.#types[match.indexOf(value, 1) - 1];
+			const isKeyword = type === TokenType.identifier && version.isKeyword(value);
+			return new Token(isKeyword ? TokenType.keyword : type, value, match.index);
 		});
 	}
 }

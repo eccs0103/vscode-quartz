@@ -57,6 +57,8 @@ export class TokenReader {
 
 //#region Declaration reader
 export class DeclarationReader extends TokenReader {
+	#closings: Map<number, number> | null = null;
+
 	constructor(tokens: readonly Token[], cursor: number = 0) {
 		super(tokens, cursor, 1);
 	}
@@ -76,8 +78,22 @@ export class DeclarationReader extends TokenReader {
 	}
 
 	findClosing(): number {
-		const reader = new DeclarationReader(this.tokens, this.cursor);
-		return reader.takePaired("{", "}")?.start ?? Infinity;
+		const closings = this.#closings ??= this.#pairBraces();
+		return closings.get(this.cursor) ?? Infinity;
+	}
+
+	#pairBraces(): Map<number, number> {
+		const closings = new Map<number, number>();
+		const stack: number[] = [];
+		const { tokens } = this;
+		for (let index = 0; index < tokens.length; index++) {
+			const { start, value } = tokens[index];
+			if (value === "{") stack.push(index);
+			if (value !== "}") continue;
+			const opening = stack.pop();
+			if (opening !== undefined) closings.set(opening, start);
+		}
+		return closings;
 	}
 
 	readType(): GenericType {

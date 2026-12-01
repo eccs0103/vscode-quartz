@@ -16,6 +16,7 @@ class LineFormatter {
 	static #after: RegExp = /[a-zA-Z0-9_"'(<[+\-!]/;
 	static #verbatim: RegExp = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/\*.*?\*\/|\[(?:\.\.\.|[<>!=]=?|[-+*/%&|])?\]/y;
 	static #rest: RegExp = /["']|\/[/*]/y;
+	static #special: RegExp = /["'/[]/;
 	static #spaces: RegExp = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/\*.*?\*\/)|\s+(?=[;,)])|(\s+)/g;
 
 	#content: string;
@@ -60,10 +61,12 @@ class LineFormatter {
 
 	#readPart(): boolean {
 		if (this.#isEnd) return false;
-		const verbatim = this.#match(LineFormatter.#verbatim);
-		if (verbatim === null && this.#match(LineFormatter.#rest) !== null) return false;
+		const char = this.#content.charAt(this.#offset);
+		const isSpecial = LineFormatter.#special.test(char);
+		const verbatim = isSpecial ? this.#match(LineFormatter.#verbatim) : null;
+		if (isSpecial && verbatim === null && this.#match(LineFormatter.#rest) !== null) return false;
 		if (verbatim !== null) this.#write(verbatim);
-		else this.#readChar(this.#content.charAt(this.#offset));
+		else this.#readChar(char);
 		return true;
 	}
 
@@ -109,15 +112,16 @@ class LineFormatter {
 		const next = this.#next;
 		if (this.#isUnary(operator, next)) return this.#readUnary(operator);
 		if (this.#readAngle(operator, next)) return;
-		if (LineFormatter.#before.test(this.#result)) this.#space();
+		if (LineFormatter.#before.test(this.#result.slice(-1))) this.#space();
 		this.#write(/[<>!]/.test(operator) && next === "=" ? operator + next : operator);
 		if (LineFormatter.#after.test(this.#content.charAt(this.#offset))) this.#space();
 	}
 
 	#isUnary(operator: string, next: string): boolean {
-		const result = this.#result.trimEnd();
 		const isSign = operator === "+" || operator === "-" || (operator === "!" && next !== "=");
-		return isSign && (!LineFormatter.#operand.test(result) || LineFormatter.#statement.test(result));
+		if (!isSign) return false;
+		const result = this.#result.trimEnd();
+		return !LineFormatter.#operand.test(result.slice(-1)) || LineFormatter.#statement.test(result);
 	}
 
 	#readUnary(operator: string): void {
@@ -149,12 +153,15 @@ export class FormattingService {
 	}
 
 	static #format(script: Script): string {
-		const { comments, text, tokens } = script;
-		const groups = Map.groupBy(tokens, token => script.toRange(token).start.line);
+		const { comments, document, text, tokens } = script;
 		const fixed = new Set(comments.map(comment => script.toRange(comment)).flatMap(({ start, end }) => Array.range(start.line + 1, end.line + 1)));
 		let level = 0;
+		let cursor = 0;
 		const lines = text.split(FormattingService.#newline).map((line, index) => {
-			const steps = [...(groups.get(index) ?? []).map(({ depth }) => depth), 0];
+			const end = document.offsetAt(Position.create(index + 1, 0));
+			const steps: number[] = [];
+			while (cursor < tokens.length && tokens[cursor].start < end) steps.push(tokens[cursor++].depth);
+			steps.push(0);
 			const leading = steps.findIndex(step => step !== -1);
 			const indent = Math.max(0, level - leading);
 			level = Math.max(0, steps.slice(leading).reduce((sum, step) => sum + step, indent));

@@ -24,14 +24,18 @@ class NamingRule implements DiagnosticRule {
 	get source(): string { return "quartz-naming"; }
 
 	find(script: Script): Issue[] {
-		const names = script.tokens.filter(({ type, value }) => type === TokenType.identifier && !LanguageVersion.knows(value));
-		return names.flatMap(name => this.#checkName(name));
+		const issues: Issue[] = [];
+		for (const token of script.tokens) {
+			const advice = this.#checkName(token);
+			if (advice !== null) issues.push(new Issue(advice, token));
+		}
+		return issues;
 	}
 
-	#checkName(token: Token): Issue[] {
-		const { value } = token;
-		const advice = token.isType ? this.#fixType(value) : this.#fixVariable(value);
-		return advice !== null ? [new Issue(advice, token)] : [];
+	#checkName(token: Token): string | null {
+		const { type, value } = token;
+		if (type !== TokenType.identifier || LanguageVersion.knows(value)) return null;
+		return token.isType ? this.#fixType(value) : this.#fixVariable(value);
 	}
 
 	#fixType(name: string): string | null {
@@ -40,8 +44,9 @@ class NamingRule implements DiagnosticRule {
 	}
 
 	#fixVariable(name: string): string | null {
-		const separated = name.replace(NamingRule.#capital, "_$&");
-		if (separated === name) return null;
+		const capital = NamingRule.#capital;
+		if (name.search(capital) === -1) return null;
+		const separated = name.replace(capital, "_$&");
 		return `Variable "${name}" must be in snake_case (e.g. ${separated.toLowerCase().replace(NamingRule.#underscores, "_")})`;
 	}
 }
@@ -64,8 +69,9 @@ class ImportRule implements DiagnosticRule {
 
 	#checkUsage({ table, tokens, version }: Script, token: Token, index: number): Issue[] {
 		const { type, value, start } = token;
+		if (type !== TokenType.identifier) return [];
 		const module = version.findModule(value);
-		if (type !== TokenType.identifier || module === null || table.isImported(value) || table.declares(value)) return [];
+		if (module === null || table.isImported(value) || table.declares(value)) return [];
 		if (tokens[index - 1]?.value === "." || ["{", "from"].includes(tokens[index + 1]?.value)) return [];
 		if (table.imports.some(definition => definition.contains(start))) return [];
 		return [new Issue(`Type "${value}" is not imported. Add: from "${module}" use { ${value} };`, token)];

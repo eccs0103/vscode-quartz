@@ -22,6 +22,8 @@ export class Place {
 	static #name: Place = new Place(PlaceKind.type, ["to", "as", "is"]);
 	static #in: Place = new Place(PlaceKind.none, ["in"]);
 	static #value: Place = new Place(PlaceKind.value, ["true", "false", "null", "this"]);
+	static #statement: Place = Place.#value.with("if", "while", "for", "return");
+	static #loop: Place = Place.#statement.with("break", "continue");
 	static #after: Place = new Place(PlaceKind.none, ["to", "as", "is"]);
 	static #member: Place = new Place(PlaceKind.member);
 
@@ -42,6 +44,8 @@ export class Place {
 	static get name(): Place { return Place.#name; }
 	static get in(): Place { return Place.#in; }
 	static get value(): Place { return Place.#value; }
+	static get statement(): Place { return Place.#statement; }
+	static get loop(): Place { return Place.#loop; }
 	static get after(): Place { return Place.#after; }
 	static get member(): Place { return Place.#member; }
 

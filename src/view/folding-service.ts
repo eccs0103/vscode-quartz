@@ -30,13 +30,14 @@ export class FoldingService {
 		const stack: number[] = [];
 		for (const token of script.tokens) {
 			const { value } = token;
+			if (value !== "{" && value !== "}") continue;
 			const { line } = script.toRange(token).start;
 			if (value === "{") {
 				const previous = ranges.at(-1);
 				if (previous?.endLine === line) previous.endLine--;
 				stack.push(line);
+				continue;
 			}
-			if (value !== "}") continue;
 			const startLine = stack.pop();
 			if (startLine !== undefined) ranges.push({ startLine, endLine: line });
 		}
