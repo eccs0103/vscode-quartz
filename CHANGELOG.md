@@ -1,3 +1,21 @@
+## 0.7.0 (02.12.2026)
+- Added the setting `quartz.version`: choose the Quartz version a script is written for (`latest`, `0.8.1`, `0.8.0`, `0.7.1`, `0.7.0`). It decides the built-in types and the rules the editor checks.
+- Added support for imports: `from "system" use { Console };` gets colours, suggestions of modules and types, hovers, and errors for an unknown module, an unknown type, an import in the wrong place and an unfinished import.
+- Added an error for a type that is used without its import. Accepting such a type from the suggestions also adds its import.
+- Added colours for operations that are not called, such as `Math.e`, and for data that holds an operation (`action Function`).
+- Added `<` `>` as a surrounding pair: select a word and press `<`.
+- Suggestions now hold only what Quartz allows at the cursor. `break` and `continue` are offered only in a loop, `else` only after an `if`, and only types after a new name. Words of the file are no longer suggested.
+- Suggestions, hovers and parameter hints no longer depend on spaces and line breaks: a variable may have its name and its type on two lines.
+- An inner variable now hides an outer one of the same name.
+- Nothing is suggested, checked or folded inside a comment, a text or a character, closed or not. An unclosed text or character is coloured to the end of its line, with its last character marked as an error.
+- Hovers now highlight exactly the word or sign they explain. A type shows the module it comes from.
+- Formatting now spaces `%`, leaves the lines inside block comments as they are and keeps CRLF line endings.
+- Folding now keeps the lines of `} else {` as two blocks, and nested blocks on one line no longer break it.
+- Naming warnings disappear when a file is closed.
+- Performance: hovers are much faster on large files (about 27 ms → 0.5 ms in a file of 10,000 lines), and the checks while typing are about a quarter faster.
+- **Breaking:** The built-in types now come only from the extension. `system.header.qrz` in the opened folder is no longer read. Choose the Quartz version with `quartz.version` instead.
+- **Breaking:** The latest Quartz is the default, so `read`, `write`, `range`, `pi` and `e` are no longer known. Import `Console`, `Iterator` or `Math`, or set `quartz.version` to `0.7.1` or `0.7.0` for an older script.
+
 ## 0.6.4 (07.11.2026)
 - Internal refactoring and build tooling updates — no user-facing changes.
 - The extension is now bundled: the package is smaller (1.23 MB → 725 KB) and the language server starts about twice as fast.

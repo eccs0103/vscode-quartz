@@ -2,7 +2,7 @@
 	"name": "quartz-language",
 	"displayName": "Quartz language",
 	"description": "Complete language support for the Quartz programming language including syntax highlighting, formatting, IntelliSense, and more.",
-	"version": "0.6.4",
+	"version": "0.7.0",
 	"publisher": "eccs0103",
 	"repository": {
 		"type": "git",
@@ -36,7 +36,7 @@
 			"properties": {
 				"quartz.version": {
 					"type": "string",
-					"enum": [ "latest", "0.8.0", "0.7.1", "0.7.0" ],
+					"enum": [ "latest", "0.8.1", "0.8.0", "0.7.1", "0.7.0" ],
 					"default": "latest",
 					"description": "The Quartz version that scripts are written for. It decides the built-in types and the rules the editor checks."
 				}
