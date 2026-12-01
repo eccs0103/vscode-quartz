@@ -2,36 +2,31 @@
 
 import "adaptive-extender/core";
 import { type Position, type SignatureHelp, type SignatureInformation } from "vscode-languageserver-types";
-import { Cursor } from "../models/span.js";
 import { FunctionDefinition } from "../models/symbol-definitions.js";
 import { type Script } from "./script.js";
-import { SourceScan } from "./source-scan.js";
-import { BackwardScanner, ForwardScanner } from "./text-scanner.js";
+import { BackwardReader, ForwardReader } from "./token-reader.js";
 import { TypeResolver } from "./type-resolver.js";
 
 //#region Signature service
 export class SignatureService {
 	static getSignatureHelp(script: Script, position: Position): SignatureHelp | null {
-		const { text, skeleton, document } = script;
-		const offset = document.offsetAt(position);
-		if (new SourceScan(text.slice(0, offset)).isComment) return null;
-		const scanner = new BackwardScanner(skeleton, offset - 1);
-		if (!scanner.skipToCall()) return null;
-		const activeParameter = new ForwardScanner(skeleton, scanner.cursor + 1).countCommas(offset);
-		scanner.advance();
-		const overloads = SignatureService.#findOverloads(scanner, new TypeResolver(script, new Cursor(position.line, position.character)));
+		const offset = script.document.offsetAt(position);
+		if (script.isComment(offset)) return null;
+		const tokens = script.tokensBefore(offset);
+		const reader = new BackwardReader(tokens, tokens.length - 1);
+		if (!reader.skipToCall()) return null;
+		const activeParameter = new ForwardReader(tokens, reader.cursor + 2).countCommas();
+		const overloads = SignatureService.#findOverloads(reader, new TypeResolver(script, offset));
 		if (overloads.length === 0) return null;
-		const activeSignature = FunctionDefinition.indexFor(overloads, activeParameter);
+		const activeSignature = FunctionDefinition.index(overloads, activeParameter);
 		return { signatures: overloads.map(overload => SignatureService.#toInformation(overload)), activeSignature, activeParameter };
 	}
 
-	static #findOverloads(scanner: BackwardScanner, resolver: TypeResolver): FunctionDefinition[] {
-		scanner.skipSpace();
-		const name = scanner.readName();
-		if (!/^[A-Za-z_]/.test(name)) return [];
-		scanner.skipSpace();
-		if (!scanner.isAt(".")) return resolver.findFunctions(name);
-		return resolver.membersAt(scanner.cursor)?.findMethods(name) ?? [];
+	static #findOverloads(reader: BackwardReader, resolver: TypeResolver): FunctionDefinition[] {
+		const name = reader.takeWord();
+		if (name === null) return [];
+		if (!reader.isAt(".")) return resolver.findFunctions(name.value);
+		return resolver.members(reader.cursor - 1)?.findMethods(name.value) ?? [];
 	}
 
 	static #toInformation(definition: FunctionDefinition): SignatureInformation {

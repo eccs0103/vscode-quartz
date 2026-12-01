@@ -1,7 +1,6 @@
 "use strict";
 
 import "adaptive-extender/node";
-import Path from "node:path";
 import { type ExtensionContext } from "vscode";
 import { LanguageClient, type LanguageClientOptions, type ServerOptions, TransportKind } from "vscode-languageclient/node.js";
 
@@ -15,7 +14,7 @@ class ExtensionController {
 	}
 
 	start(context: ExtensionContext): void {
-		const module = context.asAbsolutePath(Path.join("dist", "controllers", "server.js"));
+		const module = context.asAbsolutePath("dist/controllers/server.js");
 		const options: ServerOptions = {
 			run: { module, transport: TransportKind.ipc },
 			debug: { module, transport: TransportKind.ipc, options: { execArgv: ["--nolazy", "--inspect=6009"] } }

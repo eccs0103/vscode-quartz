@@ -12,3 +12,9 @@ One record per product decision, in the [MADR 4.0](https://adr.github.io/madr/) 
 | [0006](0006-an-operation-on-a-value-that-may-be-null-is-an-error-until-checked.md)           | 2026-11-30 | An operation on a value that may be null is an error until checked           | proposed   | project author |
 | [0007](0007-spaces-and-line-breaks-do-not-change-what-the-editor-understands-or-suggests.md) | 2026-11-30 | Spaces and line breaks do not change what the editor understands or suggests | accepted   | project author |
 | [0008](0008-a-variable-may-have-its-name-and-its-type-on-two-lines.md)                       | 2026-11-30 | A variable may have its name and its type on two lines                       | accepted   | project author |
+| [0009](0009-a-hover-highlights-exactly-the-word-or-sign-it-explains.md) | 2026-12-01 | A hover highlights exactly the word or sign it explains | accepted | project author |
+| [0010](0010-colours-for-an-import-from-a-type-stay-for-the-future.md) | 2026-12-01 | Colours for an import from a type stay for the future | accepted | project author |
+| [0011](0011-suggestions-hold-only-what-quartz-allows-at-the-cursor.md) | 2026-12-01 | Suggestions hold only what Quartz allows at the cursor | accepted | project author |
+| [0012](0012-nothing-works-inside-a-comment-a-text-or-a-character.md) | 2026-12-01 | Nothing works inside a comment, a text or a character | accepted | project author |
+| [0013](0013-hovers-show-clean-code-whatever-the-script-looks-like.md) | 2026-12-01 | Hovers show clean code, whatever the script looks like | accepted | project author |
+| [0014](0014-a-name-that-is-an-operation-always-looks-like-one.md) | 2026-12-01 | A name that is an operation always looks like one | accepted | project author |

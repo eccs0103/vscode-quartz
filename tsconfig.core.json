@@ -9,6 +9,7 @@
 		"src/models/generic-type.ts",
 		"src/models/import-definition.ts",
 		"src/models/language-version.ts",
+		"src/models/place.ts",
 		"src/models/span.ts",
 		"src/models/symbol-definitions.ts",
 		"src/models/symbol-table.ts",
@@ -20,12 +21,11 @@
 		"src/services/lexer.ts",
 		"src/services/script.ts",
 		"src/services/signature-service.ts",
-		"src/services/source-scan.ts",
-		"src/services/text-scanner.ts",
 		"src/services/token-reader.ts",
 		"src/services/type-resolver.ts",
 		"src/view/folding-service.ts",
 		"src/view/formatting-service.ts",
+		"src/view/highlight-service.ts",
 		"src/view/validation-service.ts"
 	]
 }

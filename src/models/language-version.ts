@@ -3,7 +3,7 @@
 import "adaptive-extender/core";
 import { Nullable } from "adaptive-extender/core";
 import { GenericType, Substitution } from "./generic-type.js";
-import { Cursor, Span } from "./span.js";
+import { Span } from "./span.js";
 import { type Declaration, FunctionDefinition, MemberSet, type TypeDefinition, VariableDefinition } from "./symbol-definitions.js";
 import { SymbolTable } from "./symbol-table.js";
 
@@ -51,11 +51,10 @@ export class LanguageVersion extends SymbolTable {
 		if (workspace === null) return;
 		const { methods, fields } = workspace.members;
 		for (const { name, parameters, result } of methods) this.addFunction(new FunctionDefinition(name, parameters, result, LanguageVersion.workspace));
-		for (const field of fields) this.addVariable(new VariableDefinition(field, new Span(Cursor.start, Cursor.end)));
+		for (const field of fields) this.addVariable(new VariableDefinition(field, new Span(0, Infinity)));
 	}
 
 	static get workspace(): string { return `@${LanguageVersion.#workspace}`; }
-	static get keywords(): Iterable<string> { return LanguageVersion.#keywords.keys(); }
 
 	get hasModules(): boolean { return this.#modules.size > 0; }
 	get modules(): Iterable<string> { return this.#modules.keys(); }
@@ -76,23 +75,23 @@ export class LanguageVersion extends SymbolTable {
 		return null;
 	}
 
-	findMembers(type: string): MemberSet | null {
+	findMembers(type: GenericType): MemberSet | null {
 		const methods = new Map<string, FunctionDefinition>();
 		const fields = new Map<string, Declaration>();
 		const visited = new Set<string>();
-		let next: string | null = type;
+		let next: GenericType | null = type;
 		while (next !== null) {
-			const { base, inner } = GenericType.parse(next);
+			const { base, inner } = next;
 			const definition = this.findType(base);
 			// Not simplified: without the visited check, headers whose types inherit each other never end.
 			if (definition === null || visited.has(base)) break;
-			const owner = visited.size === 0 ? type : base;
+			const owner = visited.size === 0 ? `${type}` : base;
 			visited.add(base);
 			const { generics, parent, members } = definition;
-			const substitution = new Substitution(generics, inner);
+			const substitution: Substitution = new Substitution(generics, inner);
 			for (const method of members.methods) methods.add(method.format(), method.map(substitution, owner));
 			for (const field of members.fields) fields.add(field.name, field.map(substitution));
-			next = Nullable.map(parent, name => substitution.apply(name));
+			next = Nullable.map(parent, ancestor => substitution.apply(ancestor));
 		}
 		if (visited.size === 0) return null;
 		return new MemberSet(Array.from(methods.values()), Array.from(fields.values()));
@@ -107,12 +106,12 @@ export class LanguageVersion extends SymbolTable {
 		return LanguageVersion.#keywords.has(word);
 	}
 
-	static typeOf(literal: string): string | null {
-		if (literal === "true" || literal === "false") return "Boolean";
-		if (literal === "null") return "Null";
-		if (literal.startsWith("\"")) return "String";
-		if (literal.startsWith("'")) return "Character";
-		return /^\d/.test(literal) ? "Number" : null;
+	static typeOf(literal: string): GenericType | null {
+		if (literal === "true" || literal === "false") return new GenericType("Boolean");
+		if (literal === "null") return new GenericType("Null");
+		if (literal.startsWith("\"")) return new GenericType("String");
+		if (literal.startsWith("'")) return new GenericType("Character");
+		return /^\d/.test(literal) ? new GenericType("Number") : null;
 	}
 }
 //#endregion

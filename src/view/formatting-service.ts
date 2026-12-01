@@ -3,7 +3,6 @@
 import "adaptive-extender/core";
 import { Position, TextEdit } from "vscode-languageserver-types";
 import { type Script } from "../services/script.js";
-import { SourceScan } from "../services/source-scan.js";
 
 //#region Line formatter
 class LineFormatter {
@@ -33,11 +32,13 @@ class LineFormatter {
 		while (this.#readPart());
 		const rest = this.#content.slice(this.#offset);
 		if (rest.startsWith("/")) this.#space();
-		const code = this.#result.replace(LineFormatter.#spaces, (part: string, text: string | undefined, space: string | undefined) => {
-			if (text !== undefined) return text;
-			return space !== undefined ? " " : String.empty;
-		});
-		return code + rest;
+		return this.#result.replace(LineFormatter.#spaces, LineFormatter.#tidy).trimStart() + rest;
+	}
+
+	static #tidy(part: string, text: string | undefined, space: string | undefined): string {
+		void part;
+		if (text !== undefined) return text;
+		return space !== undefined ? " " : String.empty;
 	}
 
 	#match(pattern: RegExp): string | null {
@@ -45,11 +46,11 @@ class LineFormatter {
 		return pattern.exec(this.#content)?.[0] ?? null;
 	}
 
+	get #isEnd(): boolean { return this.#offset >= this.#content.length; }
 	get #next(): string { return this.#content.charAt(this.#offset + 1); }
 
 	#space(): void {
-		const result = this.#result;
-		if (!String.isEmpty(result) && !result.endsWith(" ")) this.#result += " ";
+		this.#result += " ";
 	}
 
 	#write(text: string): void {
@@ -58,12 +59,11 @@ class LineFormatter {
 	}
 
 	#readPart(): boolean {
-		const char = this.#content.charAt(this.#offset);
-		if (String.isEmpty(char)) return false;
+		if (this.#isEnd) return false;
 		const verbatim = this.#match(LineFormatter.#verbatim);
 		if (verbatim === null && this.#match(LineFormatter.#rest) !== null) return false;
 		if (verbatim !== null) this.#write(verbatim);
-		else this.#readChar(char);
+		else this.#readChar(this.#content.charAt(this.#offset));
 		return true;
 	}
 
@@ -88,33 +88,30 @@ class LineFormatter {
 
 	#readClose(): void {
 		const isHeader = this.#headers.pop() === true;
-		const isFollowed = /[^\s;)]/.test(this.#next);
 		this.#write(")");
-		if (isHeader && isFollowed) this.#result += " ";
+		if (isHeader && !this.#isEnd) this.#space();
 	}
 
 	#readComma(): void {
-		const isFollowed = /[^ ]/.test(this.#next);
 		this.#write(",");
-		if (isFollowed) this.#result += " ";
+		if (!this.#isEnd) this.#space();
 	}
 
 	#readBrace(brace: string): void {
 		const next = this.#next;
-		const isEmpty = brace === "{" && next === "}";
-		const isFollowed = /[^\s;,).]/.test(next);
+		const isTight = next === "." || brace === "{" && next === "}";
 		if (brace === "{" || !this.#result.endsWith("{")) this.#space();
 		this.#write(brace);
-		if (isFollowed && !isEmpty) this.#result += " ";
+		if (!isTight && !this.#isEnd) this.#space();
 	}
 
 	#readOperator(operator: string): void {
 		const next = this.#next;
 		if (this.#isUnary(operator, next)) return this.#readUnary(operator);
 		if (this.#readAngle(operator, next)) return;
-		if (LineFormatter.#before.test(this.#result)) this.#result += " ";
+		if (LineFormatter.#before.test(this.#result)) this.#space();
 		this.#write(/[<>!]/.test(operator) && next === "=" ? operator + next : operator);
-		if (LineFormatter.#after.test(this.#content.charAt(this.#offset))) this.#result += " ";
+		if (LineFormatter.#after.test(this.#content.charAt(this.#offset))) this.#space();
 	}
 
 	#isUnary(operator: string, next: string): boolean {
@@ -124,7 +121,7 @@ class LineFormatter {
 	}
 
 	#readUnary(operator: string): void {
-		if (LineFormatter.#statement.test(this.#result)) this.#result += " ";
+		if (LineFormatter.#statement.test(this.#result)) this.#space();
 		this.#write(operator);
 		while (/\s/.test(this.#content.charAt(this.#offset))) this.#offset++;
 	}
@@ -151,22 +148,22 @@ export class FormattingService {
 		return [TextEdit.replace({ start: Position.create(0, 0), end: document.positionAt(text.length) }, formatted)];
 	}
 
-	static #format({ text, tokens }: Script): string {
-		const groups = Map.groupBy(tokens, ({ span }) => span.start.line);
-		const fixed = new SourceScan(text).frozen;
+	static #format(script: Script): string {
+		const { comments, text, tokens } = script;
+		const groups = Map.groupBy(tokens, token => script.toRange(token).start.line);
+		const fixed = new Set(comments.map(comment => script.toRange(comment)).flatMap(({ start, end }) => Array.range(start.line + 1, end.line + 1)));
 		let level = 0;
 		const lines = text.split(FormattingService.#newline).map((line, index) => {
-			const steps = (groups.get(index) ?? []).map(({ depth }) => depth);
+			const steps = [...(groups.get(index) ?? []).map(({ depth }) => depth), 0];
 			const leading = steps.findIndex(step => step !== -1);
-			const inner = leading !== -1 ? steps.slice(leading) : [];
-			const indent = Math.max(0, level - steps.length + inner.length);
-			level = Math.max(0, inner.reduce((sum, step) => sum + step, indent));
-			return fixed.has(index) ? line : FormattingService.#formatLine(line.trim(), indent);
+			const indent = Math.max(0, level - leading);
+			level = Math.max(0, steps.slice(leading).reduce((sum, step) => sum + step, indent));
+			return fixed.has(index) ? line : FormattingService.#toLine(line.trim(), indent);
 		});
 		return lines.join(text.includes("\r\n") ? "\r\n" : "\n");
 	}
 
-	static #formatLine(line: string, indent: number): string {
+	static #toLine(line: string, indent: number): string {
 		if (String.isEmpty(line)) return line;
 		const isComment = line.startsWith("//") || line.startsWith("/*");
 		return "\t".repeat(indent) + (isComment ? line : new LineFormatter(line).format());

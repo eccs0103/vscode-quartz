@@ -1,51 +1,45 @@
 "use strict";
 
 import "adaptive-extender/core";
-import { type Position, type Range } from "vscode-languageserver-types";
 
-//#region Cursor
-export class Cursor implements Position {
-	static #start: Cursor = new Cursor(0, 0);
-	static #end: Cursor = new Cursor(Number.MAX_SAFE_INTEGER, 0);
+//#region Span
+export class Span {
+	#start: number;
+	#end: number;
 
-	line: number;
-	character: number;
-
-	constructor(line: number, character: number) {
-		this.line = line;
-		this.character = character;
+	constructor(start: number, end: number) {
+		this.#start = start;
+		this.#end = end;
 	}
 
-	static get start(): Cursor { return Cursor.#start; }
-	static get end(): Cursor { return Cursor.#end; }
+	get start(): number { return this.#start; }
+	get end(): number { return this.#end; }
 
-	compareTo(other: Cursor): number {
-		if (this.line !== other.line) return this.line - other.line;
-		return this.character - other.character;
+	stretch(end: number): void {
+		this.#end = end;
 	}
 
-	isBefore(other: Cursor): boolean {
-		return this.compareTo(other) < 0;
+	contains(offset: number): boolean {
+		return this.#start <= offset && offset <= this.#end;
+	}
+
+	covers(offset: number): boolean {
+		return this.#start <= offset && offset < this.#end;
 	}
 }
 //#endregion
 
-//#region Span
-export class Span implements Range {
-	start: Cursor;
-	end: Cursor;
+//#region Issue
+export class Issue {
+	#message: string;
+	#span: Span;
 
-	constructor(start: Cursor, end: Cursor) {
-		this.start = start;
-		this.end = end;
+	constructor(message: string, span: Span) {
+		this.#message = message;
+		this.#span = span;
 	}
 
-	contains(cursor: Cursor): boolean {
-		return !cursor.isBefore(this.start) && !this.end.isBefore(cursor);
-	}
-
-	covers(cursor: Cursor): boolean {
-		return !cursor.isBefore(this.start) && cursor.isBefore(this.end);
-	}
+	get message(): string { return this.#message; }
+	get span(): Span { return this.#span; }
 }
 //#endregion

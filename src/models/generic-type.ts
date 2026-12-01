@@ -5,56 +5,52 @@ import "adaptive-extender/core";
 //#region Generic type
 export class GenericType {
 	static #nullable: string = "Nullable";
+	static #operation: string = "Function";
 
 	#base: string;
-	#inner: string[];
+	#inner: readonly GenericType[];
 
-	constructor(base: string, inner: string[]) {
+	constructor(base: string, inner: readonly GenericType[] = []) {
 		this.#base = base;
 		this.#inner = inner;
 	}
 
+	static get operation(): GenericType { return new GenericType(GenericType.#operation); }
+
 	get base(): string { return this.#base; }
-	get inner(): string[] { return this.#inner; }
+	get inner(): readonly GenericType[] { return this.#inner; }
 
-	get isNullable(): boolean { return this.#base === GenericType.#nullable && this.#inner.length === 1; }
-
-	static parse(text: string): GenericType {
-		const index = text.indexOf("<");
-		if (index === -1) return new GenericType(text, []);
-		const parts = [String.empty];
-		let depth = 0;
-		for (const char of text.slice(index + 1, text.lastIndexOf(">"))) {
-			if (char === "," && depth === 0) {
-				parts.push(String.empty);
-				continue;
-			}
-			if (char === "<") depth++;
-			if (char === ">") depth--;
-			parts[parts.length - 1] += char;
-		}
-		return new GenericType(text.slice(0, index), parts.map(part => part.trim()).filter(part => !String.isEmpty(part)));
+	get content(): GenericType {
+		const inner = this.#inner;
+		return this.#base === GenericType.#nullable && inner.length === 1 ? inner[0].content : this;
 	}
 
-	static toNullable(type: string): string {
-		return `${GenericType.#nullable}<${type}>`;
+	get isOperation(): boolean { return this.content.base === GenericType.#operation; }
+
+	toNullable(): GenericType {
+		return new GenericType(GenericType.#nullable, [this]);
+	}
+
+	toString(): string {
+		const base = this.#base;
+		const inner = this.#inner;
+		return inner.length > 0 ? `${base}<${inner.join(", ")}>` : base;
 	}
 }
 //#endregion
 
 //#region Substitution
 export class Substitution {
-	static #word: RegExp = /\b[A-Za-z_]\w*\b/g;
+	#generics: readonly string[];
+	#types: readonly GenericType[];
 
-	#types: Map<string, string>;
-
-	constructor(generics: readonly string[], types: readonly string[]) {
-		this.#types = new Map(generics.map((generic, index) => [generic, types[index] ?? generic]));
+	constructor(generics: readonly string[], types: readonly GenericType[]) {
+		this.#generics = generics;
+		this.#types = types;
 	}
 
-	apply(type: string): string {
-		const types = this.#types;
-		return type.replace(Substitution.#word, word => types.get(word) ?? word);
+	apply({ base, inner }: GenericType): GenericType {
+		return this.#types[this.#generics.indexOf(base)] ?? new GenericType(base, inner.map(type => this.apply(type)));
 	}
 }
 //#endregion

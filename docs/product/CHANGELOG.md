@@ -2,6 +2,17 @@
 
 All notable changes to this product vision are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2026-12-01
+
+### Added
+
+- [0009](decisions/0009-a-hover-highlights-exactly-the-word-or-sign-it-explains.md) A hover highlights exactly the word or sign it explains
+- [0010](decisions/0010-colours-for-an-import-from-a-type-stay-for-the-future.md) Colours for an import from a type stay for the future
+- [0011](decisions/0011-suggestions-hold-only-what-quartz-allows-at-the-cursor.md) Suggestions hold only what Quartz allows at the cursor
+- [0012](decisions/0012-nothing-works-inside-a-comment-a-text-or-a-character.md) Nothing works inside a comment, a text or a character
+- [0013](decisions/0013-hovers-show-clean-code-whatever-the-script-looks-like.md) Hovers show clean code, whatever the script looks like
+- [0014](decisions/0014-a-name-that-is-an-operation-always-looks-like-one.md) A name that is an operation always looks like one
+
 ## 2026-11-30
 
 ### Added

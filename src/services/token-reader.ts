@@ -2,20 +2,25 @@
 
 import "adaptive-extender/core";
 import { GenericType } from "../models/generic-type.js";
-import { Cursor } from "../models/span.js";
 import { Declaration } from "../models/symbol-definitions.js";
 import { type Token, TokenType } from "../models/token.js";
 
 //#region Token reader
 export class TokenReader {
 	#tokens: readonly Token[];
-	#cursor: number = 0;
+	#cursor: number;
+	#step: number;
 
-	constructor(tokens: readonly Token[]) {
+	constructor(tokens: readonly Token[], cursor: number, step: number) {
+		if (new.target === TokenReader) throw new TypeError("Unable to create an instance of an abstract class");
 		this.#tokens = tokens;
+		this.#cursor = cursor;
+		this.#step = step;
 	}
 
-	get isEnd(): boolean { return this.#cursor >= this.#tokens.length; }
+	get tokens(): readonly Token[] { return this.#tokens; }
+	get cursor(): number { return this.#cursor; }
+	get isEnd(): boolean { return this.peek() === null; }
 
 	peek(offset: number = 0): Token | null {
 		return this.#tokens[this.#cursor + offset] ?? null;
@@ -25,18 +30,39 @@ export class TokenReader {
 		return this.peek()?.value === value;
 	}
 
-	isName(offset: number = 0): boolean {
-		return this.peek(offset)?.type === TokenType.identifier;
-	}
-
 	advance(): Token | null {
 		const token = this.peek();
-		if (token !== null) this.#cursor++;
+		if (token !== null) this.#cursor += this.#step;
 		return token;
 	}
 
 	take(value: string): Token | null {
 		return this.isAt(value) ? this.advance() : null;
+	}
+
+	takeWord(): Token | null {
+		return this.peek()?.isWord === true ? this.advance() : null;
+	}
+
+	takePaired(enter: string, leave: string, depth: number = 0): Token | null {
+		for (let token = this.advance(); token !== null; token = this.advance()) {
+			if (token.value === enter) depth++;
+			if (token.value === leave) depth--;
+			if (depth === 0) return token;
+		}
+		return null;
+	}
+}
+//#endregion
+
+//#region Declaration reader
+export class DeclarationReader extends TokenReader {
+	constructor(tokens: readonly Token[], cursor: number = 0) {
+		super(tokens, cursor, 1);
+	}
+
+	isName(offset: number = 0): boolean {
+		return this.peek(offset)?.type === TokenType.identifier;
 	}
 
 	takeName(): Token | null {
@@ -45,35 +71,24 @@ export class TokenReader {
 
 	takeUntil(value: string): Token[] {
 		const tokens: Token[] = [];
-		while (this.take(value) === null) {
-			const token = this.advance();
-			if (token === null) break;
-			tokens.push(token);
-		}
+		for (let token = this.advance(); token !== null && token.value !== value; token = this.advance()) tokens.push(token);
 		return tokens;
 	}
 
-	findClosing(): Cursor {
-		let depth = 0;
-		for (const { value, span } of this.#tokens.slice(this.#cursor)) {
-			if (value === "{") depth++;
-			if (value !== "}") continue;
-			depth--;
-			if (depth === 0) return span.start;
-		}
-		return Cursor.end;
+	findClosing(): number {
+		const reader = new DeclarationReader(this.tokens, this.cursor);
+		return reader.takePaired("{", "}")?.start ?? Infinity;
 	}
 
-	readType(): string {
+	readType(): GenericType {
 		const base = this.takeName();
-		if (base === null) return String.empty;
-		const { value } = base;
-		const type = this.take("<") !== null ? `${value}<${this.#readInner().join(", ")}>` : value;
-		return this.take("?") !== null ? GenericType.toNullable(type) : type;
+		if (base === null) return new GenericType(String.empty);
+		const type = new GenericType(base.value, this.take("<") !== null ? this.#readInner() : []);
+		return this.take("?") !== null ? type.toNullable() : type;
 	}
 
-	#readInner(): string[] {
-		const types: string[] = [];
+	#readInner(): GenericType[] {
+		const types: GenericType[] = [];
 		let depth = 1;
 		while (depth > 0 && !this.isEnd) {
 			if (this.isName()) {
@@ -102,6 +117,118 @@ export class TokenReader {
 			else this.advance();
 		}
 		return parameters;
+	}
+}
+//#endregion
+
+//#region Backward reader
+export class BackwardReader extends TokenReader {
+	constructor(tokens: readonly Token[], cursor: number) {
+		super(tokens, cursor, -1);
+	}
+
+	readGeneric(): GenericType | null {
+		const { tokens, cursor: end } = this;
+		this.takePaired(">", "<");
+		const name = this.peek();
+		if (name === null || !name.isWord) return null;
+		return new DeclarationReader(tokens.slice(this.cursor, end + 1)).readType();
+	}
+
+	findGeneric(): Token | null {
+		let depth = 0;
+		for (let index = this.cursor; index > 0; index--) {
+			const { type, value } = this.tokens[index];
+			if (value === "<" && depth === 0) return this.tokens[index - 1];
+			if (value === "<") depth--;
+			else if (value === ">") depth++;
+			else if (type !== TokenType.identifier && value !== "," && value !== "?") return null;
+		}
+		return null;
+	}
+
+	findTemplate(): Token | null {
+		const reader = new BackwardReader(this.tokens, this.cursor);
+		reader.takePaired(">", "<");
+		return reader.peek();
+	}
+
+	skipValue(): void {
+		const token = this.peek();
+		switch (token?.value) {
+		case ")": this.takePaired(")", "("); break;
+		case "]": this.takePaired("]", "["); break;
+		default: if (token?.isText === true) this.advance();
+		}
+		this.takeWord();
+	}
+
+	skipToCall(): boolean {
+		let nested = 0;
+		let blocks = 0;
+		for (let token = this.advance(); token !== null; token = this.advance()) {
+			switch (token.value) {
+			case ")":
+			case "]": nested++; break;
+			case "}": blocks++; break;
+			case "[": nested--; break;
+			case "{": blocks--; break;
+			case "(":
+				if (nested === 0) return true;
+				nested--;
+				break;
+			}
+			if (nested < 0 || blocks < 0) return false;
+		}
+		return false;
+	}
+}
+//#endregion
+
+//#region Forward reader
+export class ForwardReader extends TokenReader {
+	constructor(tokens: readonly Token[], cursor: number) {
+		super(tokens, cursor, 1);
+	}
+
+	skipOperand(): void {
+		const token = this.peek();
+		if (token?.value === "(") this.takePaired("(", ")");
+		else if (token?.isWord === true || token?.isText === true) this.advance();
+		while (true) {
+			switch (this.peek()?.value) {
+			case "(": this.takePaired("(", ")"); break;
+			case "[": this.takePaired("[", "]"); break;
+			case ".": {
+				this.advance();
+				this.takeWord();
+				break;
+			}
+			default: return;
+			}
+		}
+	}
+
+	countArguments(): number | null {
+		if (this.take("(") === null) return null;
+		const { cursor } = this;
+		const commas = this.countCommas();
+		return this.cursor === cursor ? 0 : commas + 1;
+	}
+
+	countCommas(): number {
+		let commas = 0;
+		while (true) {
+			switch (this.peek()?.value) {
+			case "(": this.takePaired("(", ")"); break;
+			case "[": this.takePaired("[", "]"); break;
+			case ")":
+			case "]":
+			case undefined: return commas;
+			case ",": commas++;
+			default: this.advance();
+			}
+		}
 	}
 }
 //#endregion

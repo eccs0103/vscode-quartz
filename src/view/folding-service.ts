@@ -25,11 +25,12 @@ export class FoldingService {
 		return ranges;
 	}
 
-	static #readBlocks({ tokens }: Script): FoldingRange[] {
+	static #readBlocks(script: Script): FoldingRange[] {
 		const ranges: FoldingRange[] = [];
 		const stack: number[] = [];
-		for (const { value, span } of tokens) {
-			const { line } = span.start;
+		for (const token of script.tokens) {
+			const { value } = token;
+			const { line } = script.toRange(token).start;
 			if (value === "{") {
 				const previous = ranges.at(-1);
 				if (previous?.endLine === line) previous.endLine--;
@@ -37,7 +38,7 @@ export class FoldingService {
 			}
 			if (value !== "}") continue;
 			const startLine = stack.pop();
-			if (startLine !== undefined && startLine < line) ranges.push({ startLine, endLine: line });
+			if (startLine !== undefined) ranges.push({ startLine, endLine: line });
 		}
 		return ranges.filter(({ startLine, endLine }) => startLine < endLine);
 	}

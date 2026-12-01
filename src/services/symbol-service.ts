@@ -23,7 +23,6 @@ export class SymbolService {
 		const isKnown = numbers.includes(number);
 		const folder = Path.join(root, isKnown ? number : numbers[0]);
 		this.#version = new LanguageVersion(FileSystem.readdirSync(folder).map(file => this.#readHeader(folder, file)));
-		this.#scripts = new WeakMap();
 		return isKnown || number === "latest";
 	}
 
@@ -33,12 +32,13 @@ export class SymbolService {
 	}
 
 	open(document: TextDocument): Script {
-		const scripts = this.#scripts;
-		const known = scripts.get(document);
-		if (known !== undefined && known.isCurrent) return known;
 		const script = new Script(document, this.#version);
-		scripts.set(document, script);
+		this.#scripts.set(document, script);
 		return script;
+	}
+
+	find(document: TextDocument): Script | null {
+		return this.#scripts.get(document) ?? null;
 	}
 }
 //#endregion

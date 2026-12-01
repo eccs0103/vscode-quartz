@@ -15,7 +15,6 @@
 	},
 	"categories": [ "Programming Languages", "Formatters", "Linters" ],
 	"keywords": [ "quartz", "qrz", "syntax", "highlighting", "formatter", "language-server" ],
-	"activationEvents": [ "onLanguage:qrz" ],
 	"type": "module",
 	"main": "./dist/controllers/extension.js",
 	"contributes": {
@@ -27,6 +26,11 @@
 				"configuration": "./language-configuration.json"
 			}
 		],
+		"configurationDefaults": {
+			"[qrz]": {
+				"editor.wordBasedSuggestions": "off"
+			}
+		},
 		"configuration": {
 			"title": "Quartz",
 			"properties": {
@@ -38,6 +42,15 @@
 				}
 			}
 		},
+		"semanticTokenScopes": [
+			{
+				"language": "qrz",
+				"scopes": {
+					"function": [ "entity.name.function.qrz" ],
+					"method": [ "entity.name.function.method.qrz" ]
+				}
+			}
+		],
 		"grammars": [
 			{
 				"language": "qrz",

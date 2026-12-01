@@ -2,7 +2,6 @@
 
 import "adaptive-extender/core";
 import { type ImportDefinition } from "./import-definition.js";
-import { type Cursor } from "./span.js";
 import { type FunctionDefinition, type VariableDefinition } from "./symbol-definitions.js";
 import { type Token } from "./token.js";
 
@@ -25,12 +24,12 @@ export class SymbolTable {
 		return this.#functions.filter(definition => definition.name === name);
 	}
 
-	findVariables(cursor: Cursor): VariableDefinition[] {
-		return this.#variables.filter(variable => variable.isInScope(cursor)).reverse().sort((left, right) => right.compareTo(left));
+	findVariables(offset: number): VariableDefinition[] {
+		return this.#variables.filter(variable => variable.isInScope(offset)).reverse();
 	}
 
-	findVariable(name: string, cursor: Cursor): VariableDefinition | null {
-		return this.findVariables(cursor).find(variable => variable.name === name) ?? null;
+	findVariable(name: string, offset: number): VariableDefinition | null {
+		return this.findVariables(offset).find(variable => variable.name === name) ?? null;
 	}
 
 	declares(name: string): boolean {

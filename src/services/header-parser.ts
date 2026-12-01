@@ -5,14 +5,14 @@ import { LanguageVersion } from "../models/language-version.js";
 import { Declaration, FunctionDefinition, MemberSet, TypeDefinition } from "../models/symbol-definitions.js";
 import { type Token, TokenType } from "../models/token.js";
 import { Lexer } from "./lexer.js";
-import { TokenReader } from "./token-reader.js";
+import { DeclarationReader } from "./token-reader.js";
 
 //#region Header parser
 export class HeaderParser {
-	#reader: TokenReader;
+	#reader: DeclarationReader;
 
 	constructor(code: string) {
-		this.#reader = new TokenReader(Lexer.tokenize(code, new LanguageVersion()));
+		this.#reader = new DeclarationReader(Lexer.tokenize(code, new LanguageVersion()).filter(({ isComment }) => !isComment));
 	}
 
 	parse(): TypeDefinition[] {

@@ -2,23 +2,23 @@
 
 import "adaptive-extender/core";
 import { Nullable } from "adaptive-extender/core";
-import { type Substitution } from "./generic-type.js";
-import { type Cursor, type Span } from "./span.js";
+import { type GenericType, type Substitution } from "./generic-type.js";
+import { type Span } from "./span.js";
 
 //#region Declaration
 export class Declaration {
 	#name: string;
-	#type: string;
+	#type: GenericType;
 
-	constructor(name: string, type: string) {
+	constructor(name: string, type: GenericType) {
 		this.#name = name;
 		this.#type = type;
 	}
 
 	get name(): string { return this.#name; }
-	get type(): string { return this.#type; }
+	get type(): GenericType { return this.#type; }
 
-	format(): string { return `${this.#name} ${this.#type}`; }
+	format(): string { return `${this.#name} ${this.#type}`.trimEnd(); }
 
 	map(substitution: Substitution): Declaration {
 		return new Declaration(this.#name, substitution.apply(this.#type));
@@ -35,12 +35,8 @@ export class VariableDefinition extends Declaration {
 		this.#scope = scope;
 	}
 
-	isInScope(cursor: Cursor): boolean {
-		return this.#scope.contains(cursor);
-	}
-
-	compareTo(other: VariableDefinition): number {
-		return this.#scope.start.compareTo(other.#scope.start);
+	isInScope(offset: number): boolean {
+		return this.#scope.contains(offset);
 	}
 }
 //#endregion
@@ -49,10 +45,10 @@ export class VariableDefinition extends Declaration {
 export class FunctionDefinition {
 	#name: string;
 	#parameters: Declaration[];
-	#result: string;
+	#result: GenericType;
 	#owner: string | null;
 
-	constructor(name: string, parameters: Declaration[], result: string, owner: string | null) {
+	constructor(name: string, parameters: Declaration[], result: GenericType, owner: string | null) {
 		this.#name = name;
 		this.#parameters = parameters;
 		this.#result = result;
@@ -61,26 +57,26 @@ export class FunctionDefinition {
 
 	get name(): string { return this.#name; }
 	get parameters(): Declaration[] { return this.#parameters; }
-	get result(): string { return this.#result; }
+	get result(): GenericType { return this.#result; }
 
 	get isOperator(): boolean { return this.#name.startsWith("["); }
 
 	format(owner: string | null = this.#owner): string {
 		const prefix = owner !== null ? `${owner}.` : String.empty;
-		return `${prefix}${this.#name}(${this.#parameters.map(parameter => parameter.format()).join(", ")}) ${this.#result}`;
+		return `${prefix}${this.#name}(${this.#parameters.map(parameter => parameter.format()).join(", ")}) ${this.#result}`.trimEnd();
 	}
 
 	map(substitution: Substitution, owner: string): FunctionDefinition {
 		return new FunctionDefinition(this.#name, this.#parameters.map(parameter => parameter.map(substitution)), substitution.apply(this.#result), owner);
 	}
 
-	static indexFor(overloads: readonly FunctionDefinition[], active: number): number {
+	static index(overloads: readonly FunctionDefinition[], active: number): number {
 		const index = overloads.findIndex(({ parameters }) => parameters.length > active);
 		return index !== -1 ? index : overloads.length - 1;
 	}
 
-	static pickFor(overloads: readonly FunctionDefinition[], count: number): FunctionDefinition {
-		return overloads.find(({ parameters }) => parameters.length === count) ?? overloads[FunctionDefinition.indexFor(overloads, count)];
+	static pick(overloads: readonly FunctionDefinition[], count: number): FunctionDefinition {
+		return overloads.find(({ parameters }) => parameters.length === count) ?? overloads[FunctionDefinition.index(overloads, count)];
 	}
 }
 //#endregion
@@ -119,8 +115,8 @@ export class MemberSet {
 		return this.findMethods(`[${operator}]`).filter(({ parameters }) => parameters.length > 0);
 	}
 
-	findBinary(operator: string, operand: string | null): FunctionDefinition | null {
-		return this.findBinaries(operator).find(({ parameters }) => parameters[0].type === operand) ?? null;
+	findBinary(operator: string, operand: GenericType | null): FunctionDefinition | null {
+		return this.findBinaries(operator).find(({ parameters }) => parameters[0].type.toString() === operand?.toString()) ?? null;
 	}
 }
 //#endregion
@@ -129,10 +125,10 @@ export class MemberSet {
 export class TypeDefinition {
 	#name: string;
 	#generics: string[];
-	#parent: string | null;
+	#parent: GenericType | null;
 	#members: MemberSet;
 
-	constructor(name: string, generics: string[], parent: string | null, members: MemberSet) {
+	constructor(name: string, generics: string[], parent: GenericType | null, members: MemberSet) {
 		this.#name = name;
 		this.#generics = generics;
 		this.#parent = parent;
@@ -141,7 +137,7 @@ export class TypeDefinition {
 
 	get name(): string { return this.#name; }
 	get generics(): string[] { return this.#generics; }
-	get parent(): string | null { return this.#parent; }
+	get parent(): GenericType | null { return this.#parent; }
 	get members(): MemberSet { return this.#members; }
 
 	get isTemplate(): boolean { return this.#generics.length > 0; }
