@@ -26,6 +26,7 @@ export class GenericType {
 	}
 
 	get isOperation(): boolean { return this.content.base === GenericType.#operation; }
+	get isNullable(): boolean { return this.#base === GenericType.#nullable; }
 
 	toNullable(): GenericType {
 		return new GenericType(GenericType.#nullable, [this]);

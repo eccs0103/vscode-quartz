@@ -19,6 +19,7 @@
 		"src/services/header-parser.ts",
 		"src/services/hover-service.ts",
 		"src/services/lexer.ts",
+		"src/services/null-guard.ts",
 		"src/services/script.ts",
 		"src/services/signature-service.ts",
 		"src/services/token-reader.ts",

@@ -8,10 +8,12 @@ All notable changes to this product vision are documented in this file. The form
 
 - [0015](decisions/0015-code-in-the-braces-of-a-text-works-like-any-code.md) Code in the braces of a text works like any code
 - [0016](decisions/0016-the-editor-marks-what-quartz-refuses-to-read.md) The editor marks what Quartz refuses to read
+- [0017](decisions/0017-an-operation-on-a-value-that-may-be-null-is-an-error-until-checked.md) An operation on a value that may be null is an error until checked
 
 ### Changed
 
 - [0012](decisions/0012-nothing-works-inside-a-comment-a-text-or-a-character.md) Nothing works inside a comment, a text or a character: superseded by 0015
+- [0006](decisions/0006-an-operation-on-a-value-that-may-be-null-is-an-error-until-checked.md) An operation on a value that may be null is an error until checked: superseded by 0017, which is built
 
 ## 2026-12-01
 

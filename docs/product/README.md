@@ -17,7 +17,7 @@ Updated 2026-12-03 · [Decisions](decisions/README.md) · [Changelog](CHANGELOG.
 
 - Syntax colours, formatting and folding.
 - Suggestions, hovers and parameter hints that know the types.
-- Warnings for names, and errors for imports and for what Quartz cannot read.
+- Warnings for names, and errors for imports, for what Quartz cannot read and for a value that may be null.
 - A choice of the Quartz version a script is written for.
 
 ## Business goals
@@ -39,3 +39,4 @@ Updated 2026-12-03 · [Decisions](decisions/README.md) · [Changelog](CHANGELOG.
 11. Hovers show clean code, whatever the script looks like ([0013](decisions/0013-hovers-show-clean-code-whatever-the-script-looks-like.md)).
 12. A name that is an operation always looks like one ([0014](decisions/0014-a-name-that-is-an-operation-always-looks-like-one.md)).
 13. The editor marks what Quartz refuses to read ([0016](decisions/0016-the-editor-marks-what-quartz-refuses-to-read.md)).
+14. An operation on a value that may be null is an error until it is checked ([0017](decisions/0017-an-operation-on-a-value-that-may-be-null-is-an-error-until-checked.md)).

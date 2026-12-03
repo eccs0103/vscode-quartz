@@ -45,10 +45,19 @@ export class Token extends Span {
 	get isName(): boolean { return !this.isText && Token.#name.test(this.#value); }
 	get isWord(): boolean { return !this.isText && Token.#word.test(this.#value); }
 	get isLead(): boolean { return this.#type === TokenType.keyword && Token.#lead.test(this.#value); }
-	get isOperator(): boolean { return this.#type === TokenType.operator || this.#type === TokenType.keyword && Token.#symbols.has(this.#value); }
-	get symbol(): string { return this.#type === TokenType.keyword ? Token.#symbols.get(this.#value) ?? this.#value : this.#value; }
 	get isComment(): boolean { return this.#type === TokenType.comment; }
 	get #isClosed(): boolean { return Token.#closed.test(this.#value); }
+
+	get isOperator(): boolean {
+		const type = this.#type;
+		return type === TokenType.operator || type === TokenType.keyword && Token.#symbols.has(this.#value);
+	}
+
+	get symbol(): string {
+		const value = this.#value;
+		if (this.#type !== TokenType.keyword) return value;
+		return Token.#symbols.get(value) ?? value;
+	}
 
 	get isText(): boolean {
 		switch (this.#type) {

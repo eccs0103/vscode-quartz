@@ -45,6 +45,11 @@ export class TypeResolver {
 		return Nullable.map(this.#readDeclared(reader), ({ content }) => content);
 	}
 
+	declaredAt(index: number): GenericType | null {
+		const reader = new BackwardReader(this.#script.tokens, index);
+		return reader.isAt(">") ? null : this.#readDeclared(reader);
+	}
+
 	#readDeclared(reader: BackwardReader): GenericType | null {
 		if (reader.isAt(")")) return this.#readCall(reader);
 		if (reader.isAt("]")) return this.#readIndexer(reader);

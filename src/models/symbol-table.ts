@@ -11,6 +11,7 @@ export class SymbolTable {
 	#variables: VariableDefinition[] = [];
 	#overloads: Map<string, FunctionDefinition[]> = new Map();
 	#shadows: Map<string, VariableDefinition[]> = new Map();
+	#nullables: Set<string> = new Set();
 
 	get functions(): readonly FunctionDefinition[] { return this.#functions; }
 
@@ -23,11 +24,12 @@ export class SymbolTable {
 	}
 
 	addVariable(definition: VariableDefinition): void {
-		const { name } = definition;
+		const { name, type } = definition;
 		const shadows = this.#shadows;
 		this.#variables.push(definition);
 		shadows.add(name, []);
 		shadows.get(name)?.push(definition);
+		if (type.isNullable) this.#nullables.add(name);
 	}
 
 	findFunctions(name: string): readonly FunctionDefinition[] {
@@ -44,6 +46,10 @@ export class SymbolTable {
 
 	declares(name: string): boolean {
 		return this.#shadows.has(name) || this.#overloads.has(name);
+	}
+
+	mayBeNull(name: string): boolean {
+		return this.#nullables.has(name);
 	}
 }
 //#endregion
