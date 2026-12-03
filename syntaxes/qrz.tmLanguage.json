@@ -125,14 +125,16 @@
 				{ "name": "keyword.control.qrz", "match": "\\b(break|continue)\\b" },
 				{ "name": "keyword.control.qrz", "match": "\\b(return)\\b" },
 				{ "name": "keyword.control.qrz", "match": "\\b(use|from)\\b" },
-				{ "name": "keyword.control.qrz", "match": "\\b(to|as|is)\\b" }
+				{ "name": "keyword.control.qrz", "match": "\\b(to|as|is)\\b" },
+				{ "name": "keyword.operator.logical.qrz", "match": "\\b(and|or)\\b" }
 			]
 		},
 		"modifiers": {
 			"patterns": [
 				{ "name": "variable.language.this.qrz", "match": "\\b(this)\\b" },
 				{ "name": "constant.language.null.qrz", "match": "\\b(null)\\b" },
-				{ "name": "constant.language.boolean.qrz", "match": "\\b(true|false)\\b" }
+				{ "name": "constant.language.boolean.qrz", "match": "\\b(true|false)\\b" },
+				{ "name": "constant.language.numeric.qrz", "match": "\\b(nan|infinity)\\b" }
 			]
 		},
 		"types": {

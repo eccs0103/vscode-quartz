@@ -34,8 +34,8 @@ export class HoverService {
 		case TokenType.character:
 		case TokenType.number: return HoverService.#ofType(LanguageVersion.typeOf(token));
 		case TokenType.operator: return value === "." ? null : HoverService.#ofOperator(resolver, index);
-		case TokenType.identifier:
-		case TokenType.keyword: return HoverService.#ofWord(resolver, index);
+		case TokenType.keyword: return token.isOperator ? HoverService.#ofLogical(resolver, index) : HoverService.#ofWord(resolver, index);
+		case TokenType.identifier: return HoverService.#ofWord(resolver, index);
 		default: return null;
 		}
 	}
@@ -54,21 +54,33 @@ export class HoverService {
 
 	static #ofOperator(resolver: TypeResolver, index: number): string | null {
 		const { script } = resolver;
-		const { value } = script.tokens[index];
+		const { symbol } = script.tokens[index];
 		const left = resolver.typeAt(index - 1);
 		const right = HoverService.#typeAfter(resolver, index + 1);
 		if (right === null) return null;
 		const owner = left ?? right;
 		const members = script.findMembers(owner);
-		const method = left !== null ? members?.findBinary(value, right) : members?.findUnary(value);
+		const method = left !== null ? members?.findBinary(symbol, right) : members?.findUnary(symbol);
 		return Nullable.map(method ?? null, definition => HoverService.#toMarkdown(definition.format(owner.toString())));
+	}
+
+	static #ofLogical(resolver: TypeResolver, index: number): string | null {
+		const { script } = resolver;
+		const { symbol } = script.tokens[index];
+		const left = resolver.relationAt(index - 1);
+		const reader = new ForwardReader(script.tokens, index + 1);
+		reader.skipRelation();
+		const right = resolver.relationAt(reader.cursor - 1);
+		if (left === null || right === null) return null;
+		const method = script.findMembers(left)?.findBinary(symbol, right) ?? null;
+		return Nullable.map(method, definition => HoverService.#toMarkdown(definition.format(left.toString())));
 	}
 
 	static #ofWord(resolver: TypeResolver, index: number): string | null {
 		const { tokens } = resolver.script;
 		const { value } = tokens[index];
 		const reader = new ForwardReader(tokens, index + 1);
-		if (tokens[index - 1]?.value !== ".") return HoverService.#ofType(LanguageVersion.typeOf(value)) ?? HoverService.#ofName(resolver, value, reader);
+		if (tokens[index - 1]?.value !== ".") return HoverService.#ofType(LanguageVersion.typeOf(tokens[index])) ?? HoverService.#ofName(resolver, value, reader);
 		const members = resolver.members(index - 2);
 		return HoverService.#ofOverloads(members?.findMethods(value) ?? [], reader) ?? HoverService.#ofDeclaration(members?.findField(value) ?? null);
 	}

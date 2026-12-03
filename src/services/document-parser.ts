@@ -30,15 +30,15 @@ class PlaceReader extends BackwardReader {
 		if (value === ".") return Place.member;
 		if (type === TokenType.hole && value === "{") return Place.value;
 		if (LanguageVersion.typeOf(token) !== null) return Place.after;
+		if (token.isOperator || ["(", "[", ","].includes(value)) return Place.value;
 		if (type === TokenType.keyword) return value === "return" || value === "in" ? Place.value : Place.none;
-		if (type === TokenType.operator || ["(", "[", ","].includes(value)) return Place.value;
 		if (value === "{") return Place.none;
 		return this.#isConversion(value) ? Place.type : Place.after;
 	}
 
 	#isConversion(word: string): boolean {
 		const previous = this.peek(-1);
-		if (previous === null || previous.type === TokenType.keyword || !Place.after.keywords.includes(word)) return false;
+		if (previous === null || previous.type === TokenType.keyword || !Place.conversions.includes(word)) return false;
 		return previous.isWord || previous.isText || /^[)\]]$/.test(previous.value);
 	}
 }

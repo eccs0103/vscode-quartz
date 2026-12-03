@@ -242,6 +242,14 @@ export class ForwardReader extends TokenReader {
 		}
 	}
 
+	skipRelation(): void {
+		this.skipOperand();
+		while (this.peek()?.type === TokenType.operator) {
+			this.advance();
+			this.skipOperand();
+		}
+	}
+
 	countArguments(): number | null {
 		if (this.take("(") === null) return null;
 		const { cursor } = this;

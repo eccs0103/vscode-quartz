@@ -35,6 +35,10 @@ export class TypeResolver {
 		return Nullable.map(this.typeAt(index), type => this.#script.findMembers(type));
 	}
 
+	relationAt(index: number): GenericType | null {
+		return this.#readOperation(index) ?? this.typeAt(index);
+	}
+
 	typeAt(index: number): GenericType | null {
 		const reader = new BackwardReader(this.#script.tokens, index);
 		if (reader.isAt(">")) return reader.readGeneric();
@@ -46,7 +50,7 @@ export class TypeResolver {
 		if (reader.isAt("]")) return this.#readIndexer(reader);
 		const token = reader.advance();
 		if (token === null) return null;
-		return token.isWord ? this.#readName(reader, token.value, false) : LanguageVersion.typeOf(token);
+		return token.isWord && token.type !== TokenType.keyword ? this.#readName(reader, token.value, false) : LanguageVersion.typeOf(token);
 	}
 
 	#readCall(reader: BackwardReader): GenericType | null {
@@ -83,11 +87,12 @@ export class TypeResolver {
 		reader.skipValue();
 		const operator = reader.advance();
 		// Not simplified: without the "." check every nested group is resolved twice, so the time doubles per level.
-		if (operator?.type !== TokenType.operator || operator.value === ".") return null;
+		if (operator === null || !operator.isOperator || operator.value === ".") return null;
+		const { symbol } = operator;
 		const members = this.members(reader.cursor);
-		const method = members?.findBinaries(operator.value).at(0);
+		const method = members?.findBinaries(symbol).at(0);
 		if (method === undefined) return null;
-		return (members?.findBinary(operator.value, this.typeAt(index)) ?? method).result;
+		return (members?.findBinary(symbol, this.typeAt(index)) ?? method).result;
 	}
 
 	#typeOf(name: string, isFunction: boolean): GenericType | null {

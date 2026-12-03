@@ -13,18 +13,19 @@ export enum PlaceKind {
 }
 
 export class Place {
+	static #conversions: readonly string[] = ["to", "as", "is"];
 	static #none: Place = new Place(PlaceKind.none);
 	static #from: Place = new Place(PlaceKind.none, ["from"]);
 	static #module: Place = new Place(PlaceKind.module);
 	static #use: Place = new Place(PlaceKind.none, ["use"]);
 	static #import: Place = new Place(PlaceKind.import);
 	static #type: Place = new Place(PlaceKind.type);
-	static #name: Place = new Place(PlaceKind.type, ["to", "as", "is"]);
+	static #name: Place = new Place(PlaceKind.type, Place.#conversions);
 	static #in: Place = new Place(PlaceKind.none, ["in"]);
-	static #value: Place = new Place(PlaceKind.value, ["true", "false", "null", "this"]);
+	static #value: Place = new Place(PlaceKind.value, ["true", "false", "null", "nan", "infinity", "this"]);
 	static #statement: Place = Place.#value.with("if", "while", "for", "return");
 	static #loop: Place = Place.#statement.with("break", "continue");
-	static #after: Place = new Place(PlaceKind.none, ["to", "as", "is"]);
+	static #after: Place = new Place(PlaceKind.none, [...Place.#conversions, "and", "or"]);
 	static #member: Place = new Place(PlaceKind.member);
 
 	#kind: PlaceKind;
@@ -35,6 +36,7 @@ export class Place {
 		this.#keywords = keywords;
 	}
 
+	static get conversions(): readonly string[] { return Place.#conversions; }
 	static get none(): Place { return Place.#none; }
 	static get from(): Place { return Place.#from; }
 	static get module(): Place { return Place.#module; }

@@ -27,7 +27,7 @@ export class CompletionService {
 		const parser = new DocumentParser(before, text);
 		const table = parser.parse(version);
 		const { kind, keywords } = parser.place;
-		const words = keywords.map(keyword => CompletionService.#toKeyword(keyword));
+		const words = keywords.filter(keyword => version.offers(keyword)).map(keyword => CompletionService.#toKeyword(keyword));
 		switch (kind) {
 		case PlaceKind.module: return CompletionService.#getModules(version, isOpen);
 		case PlaceKind.import: return isOpen ? [] : CompletionService.#getImports(script, table, offset);

@@ -12,13 +12,14 @@ import { type Token, TokenType } from "./token.js";
 enum KeywordKind {
 	basic = "Basic",
 	modular = "Modular",
+	recent = "Recent",
 	reserved = "Reserved"
 }
 
 export class LanguageVersion extends SymbolTable {
 	static #global: string = "global";
 	static #workspace: string = "Workspace";
-	static #holes: Version = new Version(0, 9, 0);
+	static #recent: Version = new Version(0, 9, 0);
 	static #keywords: Map<string, KeywordKind> = new Map([
 		["if", KeywordKind.basic],
 		["else", KeywordKind.basic],
@@ -34,19 +35,23 @@ export class LanguageVersion extends SymbolTable {
 		["true", KeywordKind.basic],
 		["false", KeywordKind.basic],
 		["null", KeywordKind.basic],
+		["nan", KeywordKind.recent],
+		["infinity", KeywordKind.recent],
+		["and", KeywordKind.recent],
+		["or", KeywordKind.recent],
 		["to", KeywordKind.reserved],
 		["as", KeywordKind.reserved],
 		["is", KeywordKind.reserved]
 	]);
 
-	#hasHoles: boolean;
+	#isRecent: boolean;
 	#types: Map<string, TypeDefinition> = new Map();
 	#modules: Map<string, string[]> = new Map();
 	#owners: Map<string, string> = new Map();
 
 	constructor(number: Readonly<Version> = new Version(), headers: Iterable<readonly [string, readonly TypeDefinition[]]> = []) {
 		super();
-		this.#hasHoles = Version.compare(number, LanguageVersion.#holes) >= 0;
+		this.#isRecent = Version.compare(number, LanguageVersion.#recent) >= 0;
 		const types = this.#types;
 		const owners = this.#owners;
 		for (const [module, definitions] of headers) {
@@ -65,7 +70,7 @@ export class LanguageVersion extends SymbolTable {
 	static get workspace(): string { return `@${LanguageVersion.#workspace}`; }
 
 	get hasModules(): boolean { return this.#modules.size > 0; }
-	get hasHoles(): boolean { return this.#hasHoles; }
+	get hasHoles(): boolean { return this.#isRecent; }
 	get modules(): Iterable<string> { return this.#modules.keys(); }
 	get types(): string[] { return Array.from(this.#types.keys()).filter(name => name !== LanguageVersion.#workspace); }
 
@@ -105,7 +110,16 @@ export class LanguageVersion extends SymbolTable {
 
 	isKeyword(word: string): boolean {
 		const kind = LanguageVersion.#keywords.get(word);
-		return kind === KeywordKind.basic || kind === KeywordKind.modular && this.hasModules;
+		switch (kind) {
+		case KeywordKind.basic: return true;
+		case KeywordKind.modular: return this.hasModules;
+		case KeywordKind.recent: return this.#isRecent;
+		default: return false;
+		}
+	}
+
+	offers(word: string): boolean {
+		return LanguageVersion.#keywords.get(word) === KeywordKind.reserved || this.isKeyword(word);
 	}
 
 	static knows(word: string): boolean {
@@ -125,8 +139,14 @@ export class LanguageVersion extends SymbolTable {
 		case TokenType.literal:
 		case TokenType.closing: return new GenericType("String");
 		case TokenType.character: return new GenericType("Character");
+		case TokenType.keyword: return LanguageVersion.#ofKeyword(value);
 		default: return LanguageVersion.#ofLiteral(value);
 		}
+	}
+
+	static #ofKeyword(word: string): GenericType | null {
+		if (word === "nan" || word === "infinity") return new GenericType("Number");
+		return LanguageVersion.#ofLiteral(word);
 	}
 
 	static #ofLiteral(literal: string): GenericType | null {

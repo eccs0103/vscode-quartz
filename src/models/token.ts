@@ -26,7 +26,8 @@ export class Token extends Span {
 	static #capital: RegExp = /^[A-Z]/;
 	static #name: RegExp = /^[A-Za-z_]/;
 	static #word: RegExp = /^\w/;
-	static #lead: RegExp = /^(?:return|in|else)$/;
+	static #lead: RegExp = /^(?:return|in|else|and|or)$/;
+	static #symbols: Map<string, string> = new Map([["and", "&"], ["or", "|"]]);
 
 	#type: TokenType;
 	#value: string;
@@ -43,7 +44,9 @@ export class Token extends Span {
 	get isType(): boolean { return !this.isText && Token.#capital.test(this.#value); }
 	get isName(): boolean { return !this.isText && Token.#name.test(this.#value); }
 	get isWord(): boolean { return !this.isText && Token.#word.test(this.#value); }
-	get isLead(): boolean { return !this.isText && Token.#lead.test(this.#value); }
+	get isLead(): boolean { return this.#type === TokenType.keyword && Token.#lead.test(this.#value); }
+	get isOperator(): boolean { return this.#type === TokenType.operator || this.#type === TokenType.keyword && Token.#symbols.has(this.#value); }
+	get symbol(): string { return this.#type === TokenType.keyword ? Token.#symbols.get(this.#value) ?? this.#value : this.#value; }
 	get isComment(): boolean { return this.#type === TokenType.comment; }
 	get #isClosed(): boolean { return Token.#closed.test(this.#value); }
 

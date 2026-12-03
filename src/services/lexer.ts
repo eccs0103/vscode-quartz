@@ -51,6 +51,7 @@ export class Lexer {
 	static #character2: RegExp = /^'(?:[^'\\\r\n]|\\[ntr0\\"'{}])'$/;
 	static #escapes: RegExp = /\\[ntr0\\"'{}]|(\\)/g;
 	static #breaks: RegExp = /[\r\n]/;
+	static #removed: RegExp = /^[&|]$/;
 
 	#code: string;
 	#offset: number = 0;
@@ -91,6 +92,7 @@ export class Lexer {
 		const type = Lexer.#types[match.indexOf(value, 1) - 1];
 		if (type === null) return this.#refuse(end, value);
 		const token = this.#push(this.#classify(type, value, version), value, match.index);
+		if (hasHoles && type === TokenType.operator && Lexer.#removed.test(value)) this.#issues.push(new Issue(`Unexpected ${value}`, token));
 		if (type !== TokenType.character) return;
 		const character = hasHoles ? Lexer.#character2 : Lexer.#character;
 		if (!character.test(value)) this.#refuse(token.start, "'");
