@@ -27,7 +27,7 @@ export class TokenReader {
 	}
 
 	isAt(value: string): boolean {
-		return this.peek()?.value === value;
+		return this.peek()?.is(value) === true;
 	}
 
 	advance(): Token | null {
@@ -46,11 +46,27 @@ export class TokenReader {
 
 	takePaired(enter: string, leave: string, depth: number = 0): Token | null {
 		for (let token = this.advance(); token !== null; token = this.advance()) {
-			if (token.value === enter) depth++;
-			if (token.value === leave) depth--;
+			if (token.is(enter)) depth++;
+			if (token.is(leave)) depth--;
 			if (depth === 0) return token;
 		}
 		return null;
+	}
+
+	skipText(): void {
+		const first = this.advance();
+		const isOpening = first?.type === TokenType.opening;
+		if (!isOpening && first?.type !== TokenType.closing) return;
+		const ending = isOpening ? TokenType.closing : TokenType.opening;
+		const enter = isOpening ? "{" : "}";
+		let depth = 0;
+		for (let token = this.peek(); token !== null && depth >= 0; token = this.peek()) {
+			const { type, value } = token;
+			if (depth === 0 && type !== TokenType.literal && type !== TokenType.hole && type !== ending) return;
+			this.advance();
+			if (depth === 0 && type === ending) return;
+			if (type === TokenType.hole) depth += value === enter ? 1 : -1;
+		}
 	}
 }
 //#endregion
@@ -73,7 +89,7 @@ export class DeclarationReader extends TokenReader {
 
 	takeUntil(value: string): Token[] {
 		const tokens: Token[] = [];
-		for (let token = this.advance(); token !== null && token.value !== value; token = this.advance()) tokens.push(token);
+		for (let token = this.advance(); token !== null && !token.is(value); token = this.advance()) tokens.push(token);
 		return tokens;
 	}
 
@@ -87,7 +103,8 @@ export class DeclarationReader extends TokenReader {
 		const stack: number[] = [];
 		const { tokens } = this;
 		for (let index = 0; index < tokens.length; index++) {
-			const { start, value } = tokens[index];
+			const { type, start, value } = tokens[index];
+			if (type !== TokenType.bracket) continue;
 			if (value === "{") stack.push(index);
 			if (value !== "}") continue;
 			const opening = stack.pop();
@@ -171,11 +188,9 @@ export class BackwardReader extends TokenReader {
 
 	skipValue(): void {
 		const token = this.peek();
-		switch (token?.value) {
-		case ")": this.takePaired(")", "("); break;
-		case "]": this.takePaired("]", "["); break;
-		default: if (token?.isText === true) this.advance();
-		}
+		if (token?.isText === true) this.skipText();
+		else if (token?.is(")") === true) this.takePaired(")", "(");
+		else if (token?.is("]") === true) this.takePaired("]", "[");
 		this.takeWord();
 	}
 
@@ -183,6 +198,7 @@ export class BackwardReader extends TokenReader {
 		let nested = 0;
 		let blocks = 0;
 		for (let token = this.advance(); token !== null; token = this.advance()) {
+			if (token.isText) continue;
 			switch (token.value) {
 			case ")":
 			case "]": nested++; break;
@@ -209,8 +225,9 @@ export class ForwardReader extends TokenReader {
 
 	skipOperand(): void {
 		const token = this.peek();
-		if (token?.value === "(") this.takePaired("(", ")");
-		else if (token?.isWord === true || token?.isText === true) this.advance();
+		if (token?.is("(") === true) this.takePaired("(", ")");
+		else if (token?.isText === true) this.skipText();
+		else if (token?.isWord === true) this.advance();
 		while (true) {
 			switch (this.peek()?.value) {
 			case "(": this.takePaired("(", ")"); break;
@@ -235,7 +252,12 @@ export class ForwardReader extends TokenReader {
 	countCommas(): number {
 		let commas = 0;
 		while (true) {
-			switch (this.peek()?.value) {
+			const token = this.peek();
+			if (token?.isText === true) {
+				this.skipText();
+				continue;
+			}
+			switch (token?.value) {
 			case "(": this.takePaired("(", ")"); break;
 			case "[": this.takePaired("[", "]"); break;
 			case ")":

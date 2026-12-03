@@ -2,7 +2,7 @@
 
 > For people who write [Quartz](https://github.com/eccs0103/quartz) scripts, Quartz language is a VS Code extension that colours, formats, checks and completes their code.
 
-Updated 2026-12-01 · [Decisions](decisions/README.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+Updated 2026-12-03 · [Decisions](decisions/README.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 ## Target users
 
@@ -17,7 +17,7 @@ Updated 2026-12-01 · [Decisions](decisions/README.md) · [Changelog](CHANGELOG.
 
 - Syntax colours, formatting and folding.
 - Suggestions, hovers and parameter hints that know the types.
-- Warnings for names and errors for imports.
+- Warnings for names, and errors for imports and for what Quartz cannot read.
 - A choice of the Quartz version a script is written for.
 
 ## Business goals
@@ -35,6 +35,7 @@ Updated 2026-12-01 · [Decisions](decisions/README.md) · [Changelog](CHANGELOG.
 7. A hover highlights exactly the word or sign it explains ([0009](decisions/0009-a-hover-highlights-exactly-the-word-or-sign-it-explains.md)).
 8. Colours for an import from a type stay for the future ([0010](decisions/0010-colours-for-an-import-from-a-type-stay-for-the-future.md)).
 9. Suggestions hold only what Quartz allows at the cursor ([0011](decisions/0011-suggestions-hold-only-what-quartz-allows-at-the-cursor.md)).
-10. Nothing works inside a comment, a text or a character ([0012](decisions/0012-nothing-works-inside-a-comment-a-text-or-a-character.md)).
+10. Code in the braces of a text works like any code; a comment, the rest of a text and a character are never code ([0015](decisions/0015-code-in-the-braces-of-a-text-works-like-any-code.md)).
 11. Hovers show clean code, whatever the script looks like ([0013](decisions/0013-hovers-show-clean-code-whatever-the-script-looks-like.md)).
 12. A name that is an operation always looks like one ([0014](decisions/0014-a-name-that-is-an-operation-always-looks-like-one.md)).
+13. The editor marks what Quartz refuses to read ([0016](decisions/0016-the-editor-marks-what-quartz-refuses-to-read.md)).

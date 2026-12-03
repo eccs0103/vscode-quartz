@@ -26,7 +26,7 @@ export class ImportDefinition extends Span {
 	get module(): string | null {
 		const source = this.#source;
 		if (source === null) return null;
-		return source.value.slice(1, -1).replace(ImportDefinition.#escape, ImportDefinition.#decode);
+		return source.value.replace(ImportDefinition.#escape, ImportDefinition.#decode);
 	}
 
 	static #decode(part: string, code: string): string {

@@ -29,7 +29,7 @@ export class CompletionService {
 		const { kind, keywords } = parser.place;
 		const words = keywords.map(keyword => CompletionService.#toKeyword(keyword));
 		switch (kind) {
-		case PlaceKind.module: return CompletionService.#getModules(version, isOpen && last.type === TokenType.string);
+		case PlaceKind.module: return CompletionService.#getModules(version, isOpen);
 		case PlaceKind.import: return isOpen ? [] : CompletionService.#getImports(script, table, offset);
 		case PlaceKind.member: return isOpen ? [] : CompletionService.#getMembers(new TypeResolver(script, offset), before.length - 2);
 		case PlaceKind.type: return isOpen ? [] : [...words, ...CompletionService.#getTypes(script)];

@@ -29,6 +29,7 @@ export class FoldingService {
 		const ranges: FoldingRange[] = [];
 		const stack: number[] = [];
 		for (const token of script.tokens) {
+			if (token.isText) continue;
 			const { value } = token;
 			if (value !== "{" && value !== "}") continue;
 			const { line } = script.toRange(token).start;

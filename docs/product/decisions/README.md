@@ -15,6 +15,8 @@ One record per product decision, in the [MADR 4.0](https://adr.github.io/madr/) 
 | [0009](0009-a-hover-highlights-exactly-the-word-or-sign-it-explains.md) | 2026-12-01 | A hover highlights exactly the word or sign it explains | accepted | project author |
 | [0010](0010-colours-for-an-import-from-a-type-stay-for-the-future.md) | 2026-12-01 | Colours for an import from a type stay for the future | accepted | project author |
 | [0011](0011-suggestions-hold-only-what-quartz-allows-at-the-cursor.md) | 2026-12-01 | Suggestions hold only what Quartz allows at the cursor | accepted | project author |
-| [0012](0012-nothing-works-inside-a-comment-a-text-or-a-character.md) | 2026-12-01 | Nothing works inside a comment, a text or a character | accepted | project author |
+| [0012](0012-nothing-works-inside-a-comment-a-text-or-a-character.md) | 2026-12-01 | Nothing works inside a comment, a text or a character | superseded by 0015 | project author |
 | [0013](0013-hovers-show-clean-code-whatever-the-script-looks-like.md) | 2026-12-01 | Hovers show clean code, whatever the script looks like | accepted | project author |
 | [0014](0014-a-name-that-is-an-operation-always-looks-like-one.md) | 2026-12-01 | A name that is an operation always looks like one | accepted | project author |
+| [0015](0015-code-in-the-braces-of-a-text-works-like-any-code.md) | 2026-12-03 | Code in the braces of a text works like any code | accepted | project author |
+| [0016](0016-the-editor-marks-what-quartz-refuses-to-read.md) | 2026-12-03 | The editor marks what Quartz refuses to read | accepted | project author |

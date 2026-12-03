@@ -12,7 +12,7 @@ export class HeaderParser {
 	#reader: DeclarationReader;
 
 	constructor(code: string) {
-		this.#reader = new DeclarationReader(Lexer.tokenize(code, new LanguageVersion()).filter(({ isComment }) => !isComment));
+		this.#reader = new DeclarationReader(new Lexer(code).tokenize(new LanguageVersion()).filter(({ isComment }) => !isComment));
 	}
 
 	parse(): TypeDefinition[] {

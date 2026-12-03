@@ -5,7 +5,7 @@ import { type TextDocument } from "vscode-languageserver-textdocument";
 import { type Range } from "vscode-languageserver-types";
 import { type GenericType } from "../models/generic-type.js";
 import { type LanguageVersion } from "../models/language-version.js";
-import { type Span } from "../models/span.js";
+import { type Issue, type Span } from "../models/span.js";
 import { type MemberSet } from "../models/symbol-definitions.js";
 import { type ScriptTable } from "../models/symbol-table.js";
 import { type Token } from "../models/token.js";
@@ -18,6 +18,7 @@ export class Script {
 	#version: LanguageVersion;
 	#comments: Token[] = [];
 	#tokens: Token[] = [];
+	#issues: readonly Issue[];
 	#table: ScriptTable;
 	#members: Map<string, MemberSet | null> = new Map();
 
@@ -27,7 +28,9 @@ export class Script {
 		const text = document.getText();
 		const comments = this.#comments;
 		const tokens = this.#tokens;
-		for (const token of Lexer.tokenize(text, version)) (token.isComment ? comments : tokens).push(token);
+		const lexer = new Lexer(text);
+		for (const token of lexer.tokenize(version)) (token.isComment ? comments : tokens).push(token);
+		this.#issues = lexer.issues;
 		this.#table = new DocumentParser(tokens, text).parse(version);
 	}
 
@@ -35,6 +38,7 @@ export class Script {
 	get version(): LanguageVersion { return this.#version; }
 	get comments(): readonly Token[] { return this.#comments; }
 	get tokens(): readonly Token[] { return this.#tokens; }
+	get issues(): readonly Issue[] { return this.#issues; }
 	get table(): ScriptTable { return this.#table; }
 	get text(): string { return this.#document.getText(); }
 
@@ -45,9 +49,24 @@ export class Script {
 	}
 
 	tokensBefore(offset: number): Token[] {
+		return this.#tokens.slice(0, this.#countBefore(offset));
+	}
+
+	indexAt(offset: number): number | null {
+		const index = this.#countBefore(offset + 1) - 1;
+		return this.#tokens[index]?.covers(offset) === true ? index : null;
+	}
+
+	#countBefore(offset: number): number {
 		const tokens = this.#tokens;
-		const end = tokens.findIndex(({ start }) => start >= offset);
-		return tokens.slice(0, end === -1 ? undefined : end);
+		let low = 0;
+		let high = tokens.length;
+		while (low < high) {
+			const middle = (low + high) >> 1;
+			if (tokens[middle].start < offset) low = middle + 1;
+			else high = middle;
+		}
+		return low;
 	}
 
 	findMembers(type: GenericType): MemberSet | null {

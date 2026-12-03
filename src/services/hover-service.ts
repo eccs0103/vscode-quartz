@@ -16,8 +16,8 @@ export class HoverService {
 	static getHover(script: Script, position: Position): Hover | null {
 		const { document, tokens } = script;
 		const offset = document.offsetAt(position);
-		const index = tokens.findIndex(token => token.covers(offset));
-		if (index === -1) return null;
+		const index = script.indexAt(offset);
+		if (index === null) return null;
 		const token = tokens[index];
 		const value = HoverService.#describe(new TypeResolver(script, token.end), index);
 		return Nullable.map(value, text => ({ contents: { kind: MarkupKind.Markdown, value: text }, range: script.toRange(token) }));
@@ -28,9 +28,11 @@ export class HoverService {
 		const token = script.tokens[index];
 		const { type, value } = token;
 		switch (type) {
-		case TokenType.string: return HoverService.#ofString(script, token);
+		case TokenType.opening: return HoverService.#ofText(script, token, script.tokens[index + 1]);
+		case TokenType.literal: return HoverService.#ofText(script, token, token);
+		case TokenType.closing: return HoverService.#ofText(script, token, script.tokens[index - 1]);
 		case TokenType.character:
-		case TokenType.number: return HoverService.#ofLiteral(value);
+		case TokenType.number: return HoverService.#ofType(LanguageVersion.typeOf(token));
 		case TokenType.operator: return value === "." ? null : HoverService.#ofOperator(resolver, index);
 		case TokenType.identifier:
 		case TokenType.keyword: return HoverService.#ofWord(resolver, index);
@@ -38,16 +40,16 @@ export class HoverService {
 		}
 	}
 
-	static #ofString({ table, version }: Script, token: Token): string | null {
-		const definition = table.imports.find(({ source }) => source === token);
-		if (definition === undefined) return HoverService.#ofLiteral(token.value);
+	static #ofText({ table, version }: Script, token: Token, literal: Token | undefined): string | null {
+		const definition = table.imports.find(({ source }) => source === literal);
+		if (definition === undefined) return HoverService.#ofType(LanguageVersion.typeOf(token));
 		const { module } = definition;
 		const types = Nullable.map(module, name => version.findTypes(name));
 		return Nullable.map(types, names => HoverService.#toMarkdown(`"${module}" {\n${names.map(name => `  ${name}`).join("\n")}\n}`));
 	}
 
-	static #ofLiteral(value: string): string | null {
-		return Nullable.map(LanguageVersion.typeOf(value), type => HoverService.#toMarkdown(type.toString()));
+	static #ofType(type: GenericType | null): string | null {
+		return Nullable.map(type, known => HoverService.#toMarkdown(known.toString()));
 	}
 
 	static #ofOperator(resolver: TypeResolver, index: number): string | null {
@@ -66,7 +68,7 @@ export class HoverService {
 		const { tokens } = resolver.script;
 		const { value } = tokens[index];
 		const reader = new ForwardReader(tokens, index + 1);
-		if (tokens[index - 1]?.value !== ".") return HoverService.#ofLiteral(value) ?? HoverService.#ofName(resolver, value, reader);
+		if (tokens[index - 1]?.value !== ".") return HoverService.#ofType(LanguageVersion.typeOf(value)) ?? HoverService.#ofName(resolver, value, reader);
 		const members = resolver.members(index - 2);
 		return HoverService.#ofOverloads(members?.findMethods(value) ?? [], reader) ?? HoverService.#ofDeclaration(members?.findField(value) ?? null);
 	}

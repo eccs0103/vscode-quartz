@@ -1,11 +1,12 @@
 "use strict";
 
 import "adaptive-extender/core";
-import { Nullable } from "adaptive-extender/core";
+import { Nullable, Version } from "adaptive-extender/core";
 import { GenericType, Substitution } from "./generic-type.js";
 import { Span } from "./span.js";
 import { type Declaration, FunctionDefinition, MemberSet, type TypeDefinition, VariableDefinition } from "./symbol-definitions.js";
 import { SymbolTable } from "./symbol-table.js";
+import { type Token, TokenType } from "./token.js";
 
 //#region Language version
 enum KeywordKind {
@@ -17,6 +18,7 @@ enum KeywordKind {
 export class LanguageVersion extends SymbolTable {
 	static #global: string = "global";
 	static #workspace: string = "Workspace";
+	static #holes: Version = new Version(0, 9, 0);
 	static #keywords: Map<string, KeywordKind> = new Map([
 		["if", KeywordKind.basic],
 		["else", KeywordKind.basic],
@@ -37,12 +39,14 @@ export class LanguageVersion extends SymbolTable {
 		["is", KeywordKind.reserved]
 	]);
 
+	#hasHoles: boolean;
 	#types: Map<string, TypeDefinition> = new Map();
 	#modules: Map<string, string[]> = new Map();
 	#owners: Map<string, string> = new Map();
 
-	constructor(headers: Iterable<readonly [string, readonly TypeDefinition[]]> = []) {
+	constructor(number: Readonly<Version> = new Version(), headers: Iterable<readonly [string, readonly TypeDefinition[]]> = []) {
 		super();
+		this.#hasHoles = Version.compare(number, LanguageVersion.#holes) >= 0;
 		const types = this.#types;
 		const owners = this.#owners;
 		for (const [module, definitions] of headers) {
@@ -61,6 +65,7 @@ export class LanguageVersion extends SymbolTable {
 	static get workspace(): string { return `@${LanguageVersion.#workspace}`; }
 
 	get hasModules(): boolean { return this.#modules.size > 0; }
+	get hasHoles(): boolean { return this.#hasHoles; }
 	get modules(): Iterable<string> { return this.#modules.keys(); }
 	get types(): string[] { return Array.from(this.#types.keys()).filter(name => name !== LanguageVersion.#workspace); }
 
@@ -107,11 +112,26 @@ export class LanguageVersion extends SymbolTable {
 		return LanguageVersion.#keywords.has(word);
 	}
 
-	static typeOf(literal: string): GenericType | null {
+	static typeOf(literal: string): GenericType | null;
+	static typeOf(token: Token): GenericType | null;
+	static typeOf(source: string | Token): GenericType | null {
+		if (typeof source !== "string") return LanguageVersion.#ofToken(source);
+		return LanguageVersion.#ofLiteral(source);
+	}
+
+	static #ofToken({ type, value }: Token): GenericType | null {
+		switch (type) {
+		case TokenType.opening:
+		case TokenType.literal:
+		case TokenType.closing: return new GenericType("String");
+		case TokenType.character: return new GenericType("Character");
+		default: return LanguageVersion.#ofLiteral(value);
+		}
+	}
+
+	static #ofLiteral(literal: string): GenericType | null {
 		if (literal === "true" || literal === "false") return new GenericType("Boolean");
 		if (literal === "null") return new GenericType("Null");
-		if (literal.startsWith("\"")) return new GenericType("String");
-		if (literal.startsWith("'")) return new GenericType("Character");
 		return /^\d/.test(literal) ? new GenericType("Number") : null;
 	}
 }

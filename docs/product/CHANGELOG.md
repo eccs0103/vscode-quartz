@@ -2,6 +2,17 @@
 
 All notable changes to this product vision are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2026-12-03
+
+### Added
+
+- [0015](decisions/0015-code-in-the-braces-of-a-text-works-like-any-code.md) Code in the braces of a text works like any code
+- [0016](decisions/0016-the-editor-marks-what-quartz-refuses-to-read.md) The editor marks what Quartz refuses to read
+
+### Changed
+
+- [0012](decisions/0012-nothing-works-inside-a-comment-a-text-or-a-character.md) Nothing works inside a comment, a text or a character: superseded by 0015
+
 ## 2026-12-01
 
 ### Added

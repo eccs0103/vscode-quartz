@@ -2,7 +2,10 @@
 
 import "adaptive-extender/core";
 import { Position, TextEdit } from "vscode-languageserver-types";
+import { Span } from "../models/span.js";
+import { type Token } from "../models/token.js";
 import { type Script } from "../services/script.js";
+import { ForwardReader } from "../services/token-reader.js";
 
 //#region Line formatter
 class LineFormatter {
@@ -14,14 +17,15 @@ class LineFormatter {
 	static #capital: RegExp = /^[A-Z]/;
 	static #before: RegExp = /[a-zA-Z0-9_)\]"'>?/]$/;
 	static #after: RegExp = /[a-zA-Z0-9_"'(<[+\-!]/;
-	static #verbatim: RegExp = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/\*.*?\*\/|\[(?:\.\.\.|[<>!=]=?|[-+*/%&|])?\]/y;
-	static #rest: RegExp = /["']|\/[/*]/y;
+	static #verbatim: RegExp = /\/\*.*?\*\/|\[(?:\.\.\.|[<>!=]=?|[-+*/%&|])?\]/y;
+	static #rest: RegExp = /\/[/*]/y;
 	static #special: RegExp = /["'/[]/;
-	static #spaces: RegExp = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/\*.*?\*\/)|\s+(?=[;,)])|(\s+)/g;
+	static #spaces: RegExp = /(\/\*.*?\*\/)|\s+(?=[;,)])|(\s+)/g;
 
 	#content: string;
 	#offset: number = 0;
 	#result: string = String.empty;
+	#kept: Span[] = [];
 	#depth: number = 0;
 	#headers: boolean[] = [];
 
@@ -29,16 +33,31 @@ class LineFormatter {
 		this.#content = content;
 	}
 
-	format(): string {
-		while (this.#readPart());
+	format(texts: readonly Span[]): string {
+		while (this.#readPart(texts));
 		const rest = this.#content.slice(this.#offset);
 		if (rest.startsWith("/")) this.#space();
-		return this.#result.replace(LineFormatter.#spaces, LineFormatter.#tidy).trimStart() + rest;
+		return this.#clean().trimStart() + rest;
 	}
 
-	static #tidy(part: string, text: string | undefined, space: string | undefined): string {
+	#clean(): string {
+		const result = this.#result;
+		let cleaned = String.empty;
+		let offset = 0;
+		for (const { start, end } of this.#kept) {
+			cleaned += LineFormatter.#tidy(result.slice(offset, start)) + result.slice(start, end);
+			offset = end;
+		}
+		return cleaned + LineFormatter.#tidy(result.slice(offset));
+	}
+
+	static #tidy(code: string): string {
+		return code.replace(LineFormatter.#spaces, LineFormatter.#replace);
+	}
+
+	static #replace(part: string, comment: string | undefined, space: string | undefined): string {
 		void part;
-		if (text !== undefined) return text;
+		if (comment !== undefined) return comment;
 		return space !== undefined ? " " : String.empty;
 	}
 
@@ -59,10 +78,21 @@ class LineFormatter {
 		this.#offset += text.length;
 	}
 
-	#readPart(): boolean {
+	#keep(texts: readonly Span[]): boolean {
+		const kept = this.#kept;
+		const text = texts[kept.length];
+		if (text?.start !== this.#offset) return false;
+		const { length } = this.#result;
+		this.#write(this.#content.slice(text.start, text.end));
+		kept.push(new Span(length, this.#result.length));
+		return true;
+	}
+
+	#readPart(texts: readonly Span[]): boolean {
 		if (this.#isEnd) return false;
 		const char = this.#content.charAt(this.#offset);
 		const isSpecial = LineFormatter.#special.test(char);
+		if (isSpecial && this.#keep(texts)) return true;
 		const verbatim = isSpecial ? this.#match(LineFormatter.#verbatim) : null;
 		if (isSpecial && verbatim === null && this.#match(LineFormatter.#rest) !== null) return false;
 		if (verbatim !== null) this.#write(verbatim);
@@ -144,6 +174,7 @@ class LineFormatter {
 //#region Formatting service
 export class FormattingService {
 	static #newline: RegExp = /\r?\n/;
+	static #none: readonly Span[] = [];
 
 	static getEdits(script: Script): TextEdit[] {
 		const { document, text } = script;
@@ -157,23 +188,50 @@ export class FormattingService {
 		const fixed = new Set(comments.map(comment => script.toRange(comment)).flatMap(({ start, end }) => Array.range(start.line + 1, end.line + 1)));
 		let level = 0;
 		let cursor = 0;
+		let begin = 0;
 		const lines = text.split(FormattingService.#newline).map((line, index) => {
+			const first = cursor;
+			const start = begin;
 			const end = document.offsetAt(Position.create(index + 1, 0));
+			begin = end;
 			const steps: number[] = [];
-			while (cursor < tokens.length && tokens[cursor].start < end) steps.push(tokens[cursor++].depth);
+			let isPlain = true;
+			while (cursor < tokens.length && tokens[cursor].start < end) {
+				const token = tokens[cursor++];
+				steps.push(token.depth);
+				isPlain &&= !token.isText;
+			}
 			steps.push(0);
 			const leading = steps.findIndex(step => step !== -1);
 			const indent = Math.max(0, level - leading);
 			level = Math.max(0, steps.slice(leading).reduce((sum, step) => sum + step, indent));
-			return fixed.has(index) ? line : FormattingService.#toLine(line.trim(), indent);
+			if (fixed.has(index)) return line;
+			if (isPlain) return FormattingService.#toLine(line.trim(), indent, FormattingService.#none);
+			const origin = start + line.length - line.trimStart().length;
+			return FormattingService.#toLine(line.trim(), indent, FormattingService.#findTexts(tokens.slice(first, cursor), origin));
 		});
 		return lines.join(text.includes("\r\n") ? "\r\n" : "\n");
 	}
 
-	static #toLine(line: string, indent: number): string {
+	static #findTexts(tokens: readonly Token[], origin: number): readonly Span[] {
+		const texts: Span[] = [];
+		const reader = new ForwardReader(tokens, 0);
+		for (let token = reader.peek(); token !== null; token = reader.peek()) {
+			if (!token.isText) {
+				reader.advance();
+				continue;
+			}
+			reader.skipText();
+			const last = reader.peek(-1) ?? token;
+			texts.push(new Span(token.start - origin, last.end - origin));
+		}
+		return texts;
+	}
+
+	static #toLine(line: string, indent: number, texts: readonly Span[]): string {
 		if (String.isEmpty(line)) return line;
 		const isComment = line.startsWith("//") || line.startsWith("/*");
-		return "\t".repeat(indent) + (isComment ? line : new LineFormatter(line).format());
+		return "\t".repeat(indent) + (isComment ? line : new LineFormatter(line).format(texts));
 	}
 }
 //#endregion

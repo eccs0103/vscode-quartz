@@ -11,7 +11,18 @@ import { type Script } from "../services/script.js";
 interface DiagnosticRule {
 	get severity(): DiagnosticSeverity;
 	get source(): string;
-	find(script: Script): Issue[];
+	find(script: Script): readonly Issue[];
+}
+//#endregion
+
+//#region Syntax rule
+class SyntaxRule implements DiagnosticRule {
+	get severity(): DiagnosticSeverity { return DiagnosticSeverity.Error; }
+	get source(): string { return "quartz-syntax"; }
+
+	find({ isHeader, issues }: Script): readonly Issue[] {
+		return isHeader ? [] : issues;
+	}
 }
 //#endregion
 
@@ -81,7 +92,7 @@ class ImportRule implements DiagnosticRule {
 
 //#region Validation service
 export class ValidationService {
-	static #rules: readonly DiagnosticRule[] = [new NamingRule(), new ImportRule()];
+	static #rules: readonly DiagnosticRule[] = [new SyntaxRule(), new NamingRule(), new ImportRule()];
 
 	static validate(script: Script): Diagnostic[] {
 		return ValidationService.#rules.flatMap(rule => rule.find(script).map(({ message, span }) => ({ severity: rule.severity, range: script.toRange(span), message, source: rule.source })));

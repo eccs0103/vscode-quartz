@@ -21,8 +21,9 @@ export class SymbolService {
 		const root = directory.toPath();
 		const numbers = FileSystem.readdirSync(root).sort((left, right) => Version.compare(Version.parse(right), Version.parse(left)));
 		const isKnown = numbers.includes(number);
-		const folder = Path.join(root, isKnown ? number : numbers[0]);
-		this.#version = new LanguageVersion(FileSystem.readdirSync(folder).map(file => this.#readHeader(folder, file)));
+		const name = isKnown ? number : numbers[0];
+		const folder = Path.join(root, name);
+		this.#version = new LanguageVersion(Version.parse(name), FileSystem.readdirSync(folder).map(file => this.#readHeader(folder, file)));
 		return isKnown || number === "latest";
 	}
 

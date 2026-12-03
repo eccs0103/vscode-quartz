@@ -30,10 +30,46 @@
 		},
 		"strings": {
 			"patterns": [
-				{ "name": "string.quoted.double.qrz", "match": "\"(?:\\\\.|[^\"\\\\])*\"" },
-				{ "name": "string.quoted.double.qrz", "match": "\".*?(.?)$", "captures": { "1": { "name": "invalid.illegal.newline.qrz" } } },
-				{ "name": "string.quoted.single.qrz", "match": "'(?:\\\\.|[^'\\\\])*'" },
-				{ "name": "string.quoted.single.qrz", "match": "'.*?(.?)$", "captures": { "1": { "name": "invalid.illegal.newline.qrz" } } }
+				{
+					"name": "string.quoted.double.qrz",
+					"begin": "\"",
+					"end": "\"|(.?)$",
+					"endCaptures": { "1": { "name": "invalid.illegal.newline.qrz" } },
+					"patterns": [
+						{ "include": "#escapes" },
+						{ "include": "#interpolations" }
+					]
+				},
+				{
+					"name": "string.quoted.single.qrz",
+					"begin": "'",
+					"end": "'|(.?)$",
+					"endCaptures": { "1": { "name": "invalid.illegal.newline.qrz" } },
+					"patterns": [
+						{ "include": "#escapes" }
+					]
+				}
+			]
+		},
+		"escapes": {
+			"patterns": [
+				{ "name": "constant.character.escape.qrz", "match": "\\\\[ntr0\\\\\"'{}]" },
+				{ "name": "invalid.illegal.escape.qrz", "match": "\\\\." }
+			]
+		},
+		"interpolations": {
+			"patterns": [
+				{
+					"name": "meta.interpolation.qrz",
+					"contentName": "meta.embedded.line.qrz",
+					"begin": "\\{",
+					"beginCaptures": { "0": { "name": "punctuation.definition.interpolation.begin.qrz" } },
+					"end": "\\}|(?=$)",
+					"endCaptures": { "0": { "name": "punctuation.definition.interpolation.end.qrz" } },
+					"patterns": [
+						{ "include": "$self" }
+					]
+				}
 			]
 		},
 		"imports": {
@@ -85,7 +121,7 @@
 		"keywords": {
 			"patterns": [
 				{ "name": "keyword.control.qrz", "match": "\\b(if|else)\\b" },
-				{ "name": "keyword.control.qrz", "match": "\\b(while|repeat|for|in)\\b" },
+				{ "name": "keyword.control.qrz", "match": "\\b(while|for|in)\\b" },
 				{ "name": "keyword.control.qrz", "match": "\\b(break|continue)\\b" },
 				{ "name": "keyword.control.qrz", "match": "\\b(return)\\b" },
 				{ "name": "keyword.control.qrz", "match": "\\b(use|from)\\b" },

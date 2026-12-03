@@ -3,6 +3,7 @@
 import "adaptive-extender/core";
 import { type Range, SemanticTokenTypes } from "vscode-languageserver-types";
 import { Span } from "../models/span.js";
+import { TokenType } from "../models/token.js";
 import { type Script } from "../services/script.js";
 import { TypeResolver } from "../services/type-resolver.js";
 
@@ -22,7 +23,7 @@ export class HighlightService {
 		const visible = new Span(document.offsetAt(start), document.offsetAt(end));
 		for (const [index, token] of tokens.entries()) {
 			if (token.start > visible.end) break;
-			if (!visible.contains(token.start)) continue;
+			if (!visible.contains(token.start) || token.type !== TokenType.identifier) continue;
 			const resolver = new TypeResolver(script, token.end);
 			if (!resolver.isOperation(index)) continue;
 			const { line, character } = script.toRange(token).start;

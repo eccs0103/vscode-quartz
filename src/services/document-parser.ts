@@ -28,7 +28,8 @@ class PlaceReader extends BackwardReader {
 		if (this.findGeneric()?.isType === true) return value === "<" || value === "," ? Place.type : Place.none;
 		if (value === ">" && this.findTemplate()?.isType === true) return Place.none;
 		if (value === ".") return Place.member;
-		if (LanguageVersion.typeOf(value) !== null) return Place.after;
+		if (type === TokenType.hole && value === "{") return Place.value;
+		if (LanguageVersion.typeOf(token) !== null) return Place.after;
 		if (type === TokenType.keyword) return value === "return" || value === "in" ? Place.value : Place.none;
 		if (type === TokenType.operator || ["(", "[", ","].includes(value)) return Place.value;
 		if (value === "{") return Place.none;
@@ -68,7 +69,7 @@ export class DocumentParser {
 		const reader = this.#reader;
 		const table = this.#table;
 		const next = reader.peek(1);
-		if (this.#isImport() && next?.type === TokenType.string) {
+		if (this.#isImport() && next?.type === TokenType.opening) {
 			this.#readImport().reject("An import must be at the top of the file");
 			if (reader.isEnd) this.#place = Place.none;
 			return;
@@ -105,9 +106,15 @@ export class DocumentParser {
 	#readParts(definition: ImportDefinition): void {
 		const reader = this.#reader;
 		this.#stop(Place.module);
+		if (reader.peek()?.type !== TokenType.opening) return definition.expect("module name");
+		reader.advance();
+		this.#stop(Place.module);
 		const source = reader.peek();
-		if (source?.type !== TokenType.string || !source.isClosed) return definition.expect("module name");
+		const closing = reader.peek(1);
+		if (source?.type !== TokenType.literal || closing?.type !== TokenType.closing) return definition.expect("module name");
 		definition.readSource(source);
+		definition.read(closing);
+		reader.advance();
 		reader.advance();
 		this.#stop(Place.use);
 		if (!this.#readPart(definition, "use")) return;
@@ -138,11 +145,11 @@ export class DocumentParser {
 		const reader = this.#reader;
 		const { end } = definition;
 		for (let token = reader.peek(); token !== null; token = reader.peek()) {
-			const { value, start } = token;
-			if (value !== "}" && value !== ";" && this.#text.slice(end, start).includes("\n")) return;
+			const isEnd = token.is(";");
+			if (!isEnd && !token.is("}") && this.#text.slice(end, token.start).includes("\n")) return;
 			definition.read(token);
 			reader.advance();
-			if (value === ";") return;
+			if (isEnd) return;
 		}
 	}
 	//#endregion
@@ -256,7 +263,7 @@ export class DocumentParser {
 	#skipStatement(): void {
 		const reader = this.#reader;
 		while (!reader.isEnd && !reader.isAt("}")) {
-			if (reader.advance()?.value === ";") return;
+			if (reader.advance()?.is(";") === true) return;
 		}
 		this.#stop(this.#placeValue);
 	}

@@ -46,7 +46,7 @@ export class TypeResolver {
 		if (reader.isAt("]")) return this.#readIndexer(reader);
 		const token = reader.advance();
 		if (token === null) return null;
-		return token.isWord ? this.#readName(reader, token.value, false) : LanguageVersion.typeOf(token.value);
+		return token.isWord ? this.#readName(reader, token.value, false) : LanguageVersion.typeOf(token);
 	}
 
 	#readCall(reader: BackwardReader): GenericType | null {

@@ -1,3 +1,10 @@
+## 0.8.0 (03.12.2026)
+- Added Quartz `0.9.0` to the setting `quartz.version`; it is now the latest.
+- Added code in the braces of a text, such as `"Hello {user.name}"`: it gets colours, suggestions, hovers and checks like any code. A comment, the rest of a text and a character are never code.
+- Added colours for escapes in texts and characters, such as `\n` and `\{`. An unknown escape is marked as an error.
+- Added errors for what Quartz refuses to read: `Unexpected character '…'` and `Unmatched bracket '{'`.
+- `repeat` is no longer coloured as a keyword.
+
 ## 0.7.0 (02.12.2026)
 - Added the setting `quartz.version`: choose the Quartz version a script is written for (`latest`, `0.8.1`, `0.8.0`, `0.7.1`, `0.7.0`). It decides the built-in types and the rules the editor checks.
 - Added support for imports: `from "system" use { Console };` gets colours, suggestions of modules and types, hovers, and errors for an unknown module, an unknown type, an import in the wrong place and an unfinished import.

@@ -8,7 +8,10 @@ export enum TokenType {
 	comment = "Comment",
 	number = "Number",
 	character = "Character",
-	string = "String",
+	opening = "Opening",
+	literal = "Literal",
+	hole = "Hole",
+	closing = "Closing",
 	identifier = "Identifier",
 	keyword = "Keyword",
 	operator = "Operator",
@@ -19,12 +22,11 @@ export enum TokenType {
 
 //#region Token
 export class Token extends Span {
-	static #closed: RegExp = /^(["'])(?:\\.|[^\\])*\1$|^\/\*[^]*\*\/$/;
+	static #closed: RegExp = /^'(?:\\.|[^\\])*'$|^\/\*[^]*\*\/$/;
 	static #capital: RegExp = /^[A-Z]/;
 	static #name: RegExp = /^[A-Za-z_]/;
 	static #word: RegExp = /^\w/;
 	static #lead: RegExp = /^(?:return|in|else)$/;
-	static #text: RegExp = /^["']/;
 
 	#type: TokenType;
 	#value: string;
@@ -38,15 +40,26 @@ export class Token extends Span {
 	get type(): TokenType { return this.#type; }
 	get value(): string { return this.#value; }
 
-	get isType(): boolean { return Token.#capital.test(this.#value); }
-	get isName(): boolean { return Token.#name.test(this.#value); }
-	get isWord(): boolean { return Token.#word.test(this.#value); }
-	get isLead(): boolean { return Token.#lead.test(this.#value); }
-	get isText(): boolean { return Token.#text.test(this.#value); }
+	get isType(): boolean { return !this.isText && Token.#capital.test(this.#value); }
+	get isName(): boolean { return !this.isText && Token.#name.test(this.#value); }
+	get isWord(): boolean { return !this.isText && Token.#word.test(this.#value); }
+	get isLead(): boolean { return !this.isText && Token.#lead.test(this.#value); }
 	get isComment(): boolean { return this.#type === TokenType.comment; }
-	get isClosed(): boolean { return Token.#closed.test(this.#value); }
+	get #isClosed(): boolean { return Token.#closed.test(this.#value); }
+
+	get isText(): boolean {
+		switch (this.#type) {
+		case TokenType.character:
+		case TokenType.opening:
+		case TokenType.literal:
+		case TokenType.hole:
+		case TokenType.closing: return true;
+		default: return false;
+		}
+	}
 
 	get depth(): number {
+		if (this.#type !== TokenType.bracket) return 0;
 		switch (this.#value) {
 		case "{":
 		case "[": return 1;
@@ -56,9 +69,19 @@ export class Token extends Span {
 		}
 	}
 
+	is(value: string): boolean {
+		return this.#value === value && !this.isText;
+	}
+
 	isOpenAt(offset: number): boolean {
-		if (!this.isComment && !this.isText) return false;
-		return this.start < offset && (this.isClosed ? this.covers(offset) : this.contains(offset));
+		switch (this.#type) {
+		case TokenType.opening: return offset === this.end;
+		case TokenType.hole: return this.#value === "}" && offset === this.end;
+		case TokenType.literal: return this.start < offset && this.contains(offset);
+		case TokenType.comment:
+		case TokenType.character: return this.start < offset && (this.#isClosed ? this.covers(offset) : this.contains(offset));
+		default: return false;
+		}
 	}
 }
 //#endregion
