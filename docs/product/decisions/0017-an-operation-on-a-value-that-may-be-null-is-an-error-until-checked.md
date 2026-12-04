@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: deprecated
 date: 2026-12-03
 decision-makers: project author
 supersedes: 0006
@@ -45,3 +45,4 @@ After `if (s = null) return;` the error on `s.length()` is gone; `s.to_string()`
 
 - Confidence: Stated
 - Evidence: owner decision in conversation (local); agent memory (local); Quartz decision 0030
+- Ended 2026-12-04: the owner turned the check off; the code stays in the extension, unused (owner decision in conversation, local)

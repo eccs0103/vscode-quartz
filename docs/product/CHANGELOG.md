@@ -2,6 +2,16 @@
 
 All notable changes to this product vision are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2026-12-04
+
+### Added
+
+- [0018](decisions/0018-a-hover-on-a-type-shows-its-declaration-not-its-members.md) A hover on a type shows its declaration, not its members
+
+### Deprecated
+
+- [0017](decisions/0017-an-operation-on-a-value-that-may-be-null-is-an-error-until-checked.md) An operation on a value that may be null is an error until checked: turned off by the owner, the code stays
+
 ## 2026-12-03
 
 ### Added

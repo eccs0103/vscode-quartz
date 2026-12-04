@@ -1,14 +1,15 @@
 Any {
 	[=](other Any) Boolean;
-	[!=](other Any) Boolean;
 	is_equal(other Any) Boolean;
 	to_string() String;
 }
 
 Null from Any {
+	to_string() String;
 }
 
 Nullable<Content> from Any {
+	to_string() String;
 	get_value() Content;
 }
 
@@ -16,6 +17,7 @@ Boolean from Any {
 	[!]() Boolean;
 	[&](other Boolean) Boolean;
 	[|](other Boolean) Boolean;
+	to_string() String;
 }
 
 Number from Any {
@@ -30,6 +32,8 @@ Number from Any {
 	[<=](other Number) Boolean;
 	[>](other Number) Boolean;
 	[>=](other Number) Boolean;
+	to_string() String;
+	to_string(digits Number) String;
 	is_integer() Boolean;
 	is_finite() Boolean;
 	to_character() Character;
@@ -48,6 +52,7 @@ Character from Any {
 	[<=](other Character) Boolean;
 	[>](other Character) Boolean;
 	[>=](other Character) Boolean;
+	to_string() String;
 	to_number() Number;
 	is_digit() Boolean;
 	is_letter() Boolean;
@@ -128,6 +133,7 @@ Array<Content> from Any {
 	[](index Number, value Content) Null;
 	[+](other Content) Array<Content>;
 	[+](other Array<Content>) Array<Content>;
+	to_string() String;
 	length() Number;
 	contains(value Content) Boolean;
 	index_of(value Content) Number?;
@@ -149,9 +155,11 @@ Function from Any {
 }
 
 Type from Any {
+	to_string() String;
 }
 
 Template from Any {
+	to_string() String;
 }
 
 Iterator from Any {

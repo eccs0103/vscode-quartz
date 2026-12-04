@@ -143,12 +143,9 @@ export class TypeDefinition {
 	get isTemplate(): boolean { return this.#generics.length > 0; }
 
 	format(): string {
-		const { fields, operations } = this.#members;
 		const generics = this.isTemplate ? `<${this.#generics.join(", ")}>` : String.empty;
 		const parent = Nullable.map(this.#parent, name => ` from ${name}`) ?? String.empty;
-		const lines = [...fields, ...operations].map(member => `\n  ${member.format()}`);
-		if (lines.length > 0) lines.push("\n");
-		return `${this.#name}${generics}${parent} {${lines.join(String.empty)}}`;
+		return `${this.#name}${generics}${parent}`;
 	}
 }
 //#endregion

@@ -60,8 +60,13 @@ export class HoverService {
 		if (right === null) return null;
 		const owner = left ?? right;
 		const members = script.findMembers(owner);
-		const method = left !== null ? members?.findBinary(symbol, right) : members?.findUnary(symbol);
-		return Nullable.map(method ?? null, definition => HoverService.#toMarkdown(definition.format(owner.toString())));
+		if (members === null) return null;
+		const method = left !== null ? resolver.binary(members, symbol, right) : members.findUnary(symbol);
+		if (method !== null) return HoverService.#toMarkdown(method.format(owner.toString()));
+		if (left === null || symbol !== "!=") return null;
+		const [equality, negation] = resolver.inequality(members, right);
+		if (equality === undefined || negation === undefined) return null;
+		return HoverService.#toMarkdown(`${equality.format(owner.toString())}\n${negation.format(equality.result.toString())}`);
 	}
 
 	static #ofLogical(resolver: TypeResolver, index: number): string | null {
@@ -72,7 +77,7 @@ export class HoverService {
 		reader.skipRelation();
 		const right = resolver.relationAt(reader.cursor - 1);
 		if (left === null || right === null) return null;
-		const method = script.findMembers(left)?.findBinary(symbol, right) ?? null;
+		const method = Nullable.map(script.findMembers(left), members => resolver.binary(members, symbol, right));
 		return Nullable.map(method, definition => HoverService.#toMarkdown(definition.format(left.toString())));
 	}
 

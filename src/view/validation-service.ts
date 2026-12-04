@@ -161,7 +161,7 @@ class NullRule implements DiagnosticRule {
 
 //#region Validation service
 export class ValidationService {
-	static #rules: readonly DiagnosticRule[] = [new SyntaxRule(), new NamingRule(), new ImportRule(), new NullRule()];
+	static #rules: readonly DiagnosticRule[] = [new SyntaxRule(), new NamingRule(), new ImportRule()];
 
 	static validate(script: Script): Diagnostic[] {
 		return ValidationService.#rules.flatMap(rule => rule.find(script).map(({ message, span }) => ({ severity: rule.severity, range: script.toRange(span), message, source: rule.source })));

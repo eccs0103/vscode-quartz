@@ -95,9 +95,28 @@ export class TypeResolver {
 		if (operator === null || !operator.isOperator || operator.value === ".") return null;
 		const { symbol } = operator;
 		const members = this.members(reader.cursor);
-		const method = members?.findBinaries(symbol).at(0);
-		if (method === undefined) return null;
-		return (members?.findBinary(symbol, this.typeAt(index)) ?? method).result;
+		if (members === null) return null;
+		const operand = this.typeAt(index);
+		const method = members.findBinaries(symbol).at(0);
+		if (method === undefined) return symbol === "!=" ? this.inequality(members, operand).at(-1)?.result ?? null : null;
+		return (this.binary(members, symbol, operand) ?? method).result;
+	}
+
+	binary(members: MemberSet, symbol: string, operand: GenericType | null): FunctionDefinition | null {
+		if (operand === null) return null;
+		for (const [type] of this.#script.version.lineage(operand)) {
+			const method = members.findBinary(symbol, type);
+			if (method !== null) return method;
+		}
+		return null;
+	}
+
+	inequality(members: MemberSet, operand: GenericType | null): FunctionDefinition[] {
+		if (members.findBinaries("!=").length > 0) return [];
+		const equality = this.binary(members, "=", operand) ?? members.findBinaries("=").at(0);
+		if (equality === undefined) return [];
+		const negation = this.#script.findMembers(equality.result)?.findUnary("!") ?? null;
+		return negation === null ? [] : [equality, negation];
 	}
 
 	#typeOf(name: string, isFunction: boolean): GenericType | null {
