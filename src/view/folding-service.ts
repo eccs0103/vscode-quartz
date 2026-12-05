@@ -8,6 +8,7 @@ import { type Script } from "../services/script.js";
 export class FoldingService {
 	static #begin: RegExp = /^\s*\/\/\s*#region\b/;
 	static #end: RegExp = /^\s*\/\/\s*#endregion\b/;
+	static #newline: RegExp = /\r\n?|\n/;
 
 	static getRanges(script: Script): FoldingRange[] {
 		return [...FoldingService.#readRegions(script), ...FoldingService.#readBlocks(script)].sort((left, right) => left.startLine - right.startLine);
@@ -16,7 +17,7 @@ export class FoldingService {
 	static #readRegions({ text }: Script): FoldingRange[] {
 		const ranges: FoldingRange[] = [];
 		const stack: number[] = [];
-		for (const [endLine, line] of text.split("\n").entries()) {
+		for (const [endLine, line] of text.split(FoldingService.#newline).entries()) {
 			if (FoldingService.#begin.test(line)) stack.push(endLine);
 			if (!FoldingService.#end.test(line)) continue;
 			const startLine = stack.pop();

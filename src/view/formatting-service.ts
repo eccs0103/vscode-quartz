@@ -11,16 +11,16 @@ import { ForwardReader } from "../services/token-reader.js";
 class LineFormatter {
 	static #keyword: RegExp = /\b(if|else|while|for|in)$/;
 	static #operator: RegExp = /[:=!&|<>+\-*/%]/;
-	static #operand: RegExp = /[a-zA-Z0-9_)\]"'>?]$/;
+	static #operand: RegExp = /[\p{L}\p{Mn}\p{Nd}\p{Pc})\]"'>?]$/u;
 	static #statement: RegExp = /\b(return|in|else)$/;
-	static #pascal: RegExp = /[A-Z][a-zA-Z0-9_]*$/;
+	static #pascal: RegExp = /[A-Z][\p{L}\p{Mn}\p{Nd}\p{Pc}]*$/u;
 	static #capital: RegExp = /^[A-Z]/;
-	static #before: RegExp = /[a-zA-Z0-9_)\]"'>?/]$/;
-	static #after: RegExp = /[a-zA-Z0-9_"'(<[+\-!]/;
+	static #before: RegExp = /[\p{L}\p{Mn}\p{Nd}\p{Pc})\]"'>?/]$/u;
+	static #after: RegExp = /[\p{L}\p{Mn}\p{Nd}\p{Pc}"'(<[+\-!]/u;
 	static #verbatim: RegExp = /\/\*.*?\*\/|\[(?:\.\.\.|[<>!=]=?|[-+*/%&|])?\]/y;
 	static #rest: RegExp = /\/[/*]/y;
 	static #special: RegExp = /["'/[]/;
-	static #spaces: RegExp = /(\/\*.*?\*\/)|\s+(?=[;,)])|(\s+)/g;
+	static #spaces: RegExp = /(\/\*.*?\*\/)|\s+(?=[;,)\]?])|(?<=[([])\s+|(\s+)/g;
 
 	#content: string;
 	#offset: number = 0;
@@ -157,23 +157,30 @@ class LineFormatter {
 	#readUnary(operator: string): void {
 		if (LineFormatter.#statement.test(this.#result)) this.#space();
 		this.#write(operator);
-		while (/\s/.test(this.#content.charAt(this.#offset))) this.#offset++;
+		this.#skipSpace();
 	}
 
 	#readAngle(operator: string, next: string): boolean {
-		const isOpen = operator === "<" && (LineFormatter.#pascal.test(this.#result) || LineFormatter.#capital.test(next));
+		const result = this.#result.trimEnd();
+		const isOpen = operator === "<" && (LineFormatter.#pascal.test(result) || LineFormatter.#capital.test(next));
 		const isClose = operator === ">" && this.#depth > 0;
-		if (isOpen) this.#depth++;
-		if (isClose) this.#depth--;
-		if (isOpen || isClose) this.#write(operator);
-		return isOpen || isClose;
+		if (!isOpen && !isClose) return false;
+		this.#depth += isOpen ? 1 : -1;
+		this.#result = result;
+		this.#write(operator);
+		if (isOpen) this.#skipSpace();
+		return true;
+	}
+
+	#skipSpace(): void {
+		while (/\s/.test(this.#content.charAt(this.#offset))) this.#offset++;
 	}
 }
 //#endregion
 
 //#region Formatting service
 export class FormattingService {
-	static #newline: RegExp = /\r?\n/;
+	static #newline: RegExp = /\r\n?|\n/;
 	static #none: readonly Span[] = [];
 
 	static getEdits(script: Script): TextEdit[] {

@@ -19,7 +19,7 @@ export class CompletionService {
 		if (isHeader || script.isComment(offset)) return [];
 		const before = script.tokensBefore(offset);
 		const last = before.at(-1);
-		if (last?.type === TokenType.number && last.covers(offset)) return [];
+		if (last?.type === TokenType.number && last.contains(offset)) return [];
 		const isOpen = last?.isOpenAt(offset) === true;
 		const isTyped = last !== undefined && last.isName && last.end >= offset;
 		if (isOpen || isTyped) before.pop();

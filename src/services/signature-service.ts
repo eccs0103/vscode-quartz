@@ -15,10 +15,15 @@ export class SignatureService {
 		const tokens = script.tokensBefore(offset);
 		const reader = new BackwardReader(tokens, tokens.length - 1);
 		if (!reader.skipToCall()) return null;
-		const activeParameter = new ForwardReader(tokens, reader.cursor + 2).countCommas();
-		const overloads = SignatureService.#findOverloads(reader, new TypeResolver(script, offset));
+		const open = reader.cursor + 1;
+		const activeParameter = new ForwardReader(tokens, open + 1).countCommas();
+		const resolver = new TypeResolver(script, offset);
+		const overloads = SignatureService.#findOverloads(reader, resolver);
 		if (overloads.length === 0) return null;
-		const activeSignature = FunctionDefinition.index(overloads, activeParameter);
+		const types = resolver.arguments(open);
+		while (types.length <= activeParameter) types.push(null);
+		const closest = FunctionDefinition.closest(overloads, types, script.version);
+		const activeSignature = closest !== null ? overloads.indexOf(closest) : FunctionDefinition.index(overloads, activeParameter);
 		return { signatures: overloads.map(overload => SignatureService.#toInformation(overload)), activeSignature, activeParameter };
 	}
 

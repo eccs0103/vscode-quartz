@@ -10,3 +10,5 @@ tsconfig*.json
 .claude/**
 vite.config.ts
 environment/**
+tests/**
+vitest.config.ts

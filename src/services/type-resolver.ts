@@ -4,7 +4,7 @@ import "adaptive-extender/core";
 import { Nullable } from "adaptive-extender/core";
 import { GenericType } from "../models/generic-type.js";
 import { LanguageVersion } from "../models/language-version.js";
-import { type FunctionDefinition, type MemberSet } from "../models/symbol-definitions.js";
+import { FunctionDefinition, type MemberSet } from "../models/symbol-definitions.js";
 import { Precedence, type Token, TokenType } from "../models/token.js";
 import { type Script } from "./script.js";
 import { BackwardReader, ForwardReader } from "./token-reader.js";
@@ -180,17 +180,17 @@ export class TypeResolver {
 		if (reader.isAt("]")) return this.#readIndexer(reader);
 		const token = reader.advance();
 		if (token === null) return null;
-		return token.isWord && token.type !== TokenType.keyword ? this.#readName(reader, token.value, false) : LanguageVersion.typeOf(token);
+		return token.isWord && token.type !== TokenType.keyword ? this.#readName(reader, token.value, null) : LanguageVersion.typeOf(token);
 	}
 
 	#readCall(reader: BackwardReader): GenericType | null {
 		const last = reader.cursor - 1;
 		reader.takePaired(")", "(");
-		const first = reader.cursor + 2;
+		const open = reader.cursor + 1;
 		if (reader.isAt(">")) return reader.readGeneric();
 		const name = reader.peek()?.isLead === true ? null : reader.takeWord();
-		if (name !== null) return this.#readName(reader, name.value, true);
-		return this.#readRange(first, last);
+		if (name !== null) return this.#readName(reader, name.value, open);
+		return this.#readRange(open + 1, last);
 	}
 
 	#readIndexer(reader: BackwardReader): GenericType | null {
@@ -215,19 +215,34 @@ export class TypeResolver {
 		return GenericType.array(types);
 	}
 
-	#readName(reader: BackwardReader, name: string, isCall: boolean): GenericType | null {
+	#readName(reader: BackwardReader, name: string, open: number | null): GenericType | null {
 		if (/^\d/.test(name)) return LanguageVersion.typeOf(name);
 		if (reader.isAt(".")) {
 			const members = this.members(reader.cursor - 1);
-			const method = members?.findMethods(name).at(0);
-			const field = members?.findField(name)?.type ?? null;
-			if (method === undefined) return isCall ? null : field;
-			return isCall ? method.result : GenericType.operation;
+			const methods = members?.findMethods(name) ?? [];
+			if (methods.length === 0) return open !== null ? null : members?.findField(name)?.type ?? null;
+			return open !== null ? this.pick(methods, open).result : GenericType.operation;
 		}
-		const overload = this.findFunctions(name).at(0);
-		if (isCall && overload !== undefined) return overload.result;
-		const type = this.#typeOf(name, overload !== undefined);
-		return isCall && TypeResolver.#isOperation(name, type) ? null : type;
+		const overloads = this.findFunctions(name);
+		if (open !== null && overloads.length > 0) return this.pick(overloads, open).result;
+		const type = this.#typeOf(name, overloads.length > 0);
+		return open !== null && TypeResolver.#isOperation(name, type) ? null : type;
+	}
+
+	arguments(open: number): (GenericType | null)[] {
+		const types: (GenericType | null)[] = [];
+		const reader = new ForwardReader(this.#script.tokens, open + 1);
+		if (reader.isAt(")")) return types;
+		while (true) {
+			const start = reader.cursor;
+			reader.skipItem();
+			types.push(this.#readRange(start, reader.cursor - 1));
+			if (reader.take(",") === null) return types;
+		}
+	}
+
+	pick(overloads: readonly FunctionDefinition[], open: number): FunctionDefinition {
+		return FunctionDefinition.pick(overloads, this.arguments(open), this.#script.version);
 	}
 
 	operations(left: GenericType, symbol: string, right: GenericType | null): FunctionDefinition[] {
@@ -270,8 +285,7 @@ export class TypeResolver {
 
 	findFunctions(name: string): readonly FunctionDefinition[] {
 		const { version, table } = this.#script;
-		const functions = version.findFunctions(name);
-		return functions.length > 0 ? functions : table.findFunctions(name);
+		return [...version.findFunctions(name), ...table.findFunctions(name)];
 	}
 }
 //#endregion

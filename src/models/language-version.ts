@@ -109,9 +109,12 @@ export class LanguageVersion extends SymbolTable {
 		if (lineage.length === 0) return null;
 		const methods = new Map<string, FunctionDefinition>();
 		const fields = new Map<string, Declaration>();
-		for (const [index, [{ base }, { members }, substitution]] of lineage.entries()) {
-			const owner = index === 0 ? `${type}` : base;
-			for (const method of members.methods) methods.add(method.format(), method.map(substitution, owner));
+		for (const [ancestor, { members }, substitution] of lineage) {
+			const owner = `${ancestor}`;
+			for (const method of members.methods) {
+				const mapped = method.map(substitution, owner);
+				methods.add(mapped.shape, mapped);
+			}
 			for (const field of members.fields) fields.add(field.name, field.map(substitution));
 		}
 		return new MemberSet(Array.from(methods.values()), Array.from(fields.values()));

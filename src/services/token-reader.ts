@@ -249,7 +249,7 @@ export class BackwardReader extends TokenReader {
 		let nested = 0;
 		let blocks = 0;
 		for (let token = this.advance(); token !== null; token = this.advance()) {
-			if (token.isText) continue;
+			if (token.isText || blocks > 0 && !token.is("{") && !token.is("}")) continue;
 			switch (token.value) {
 			case ")":
 			case "]": nested++; break;

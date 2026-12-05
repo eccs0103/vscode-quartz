@@ -8,6 +8,7 @@ import { type Token } from "./token.js";
 //#region Import definition
 export class ImportDefinition extends Span {
 	static #escape: RegExp = /\\(u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|.)/gs;
+	static #controls: Map<string, string> = new Map([["n", "\n"], ["t", "\t"], ["r", "\r"], ["0", "\0"]]);
 
 	#begin: Token;
 	#source: Token | null = null;
@@ -31,7 +32,7 @@ export class ImportDefinition extends Span {
 
 	static #decode(part: string, code: string): string {
 		void part;
-		if (code.length === 1) return code;
+		if (code.length === 1) return ImportDefinition.#controls.get(code) ?? code;
 		return String.fromCharCode(Number.parseInt(code.slice(1), 16));
 	}
 

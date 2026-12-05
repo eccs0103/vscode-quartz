@@ -3,6 +3,7 @@
 import "adaptive-extender/core";
 import { Nullable } from "adaptive-extender/core";
 import { type GenericType, type Substitution } from "./generic-type.js";
+import { type LanguageVersion } from "./language-version.js";
 import { type Span } from "./span.js";
 
 //#region Declaration
@@ -60,6 +61,7 @@ export class FunctionDefinition {
 	get result(): GenericType { return this.#result; }
 
 	get isOperator(): boolean { return this.#name.startsWith("["); }
+	get shape(): string { return `${this.#name}(${this.#parameters.map(({ type }) => type).join(", ")})`; }
 
 	format(owner: string | null = this.#owner): string {
 		const prefix = owner !== null ? `${owner}.` : String.empty;
@@ -70,13 +72,42 @@ export class FunctionDefinition {
 		return new FunctionDefinition(this.#name, this.#parameters.map(parameter => parameter.map(substitution)), substitution.apply(this.#result), owner);
 	}
 
+	distance(types: readonly (GenericType | null)[], version: LanguageVersion): number | null {
+		const parameters = this.#parameters;
+		let total = 0;
+		for (const [index, type] of types.entries()) {
+			const parameter = parameters.at(index);
+			if (parameter === undefined) return null;
+			if (type === null) continue;
+			const expected = `${parameter.type}`;
+			const depth = version.lineage(type).findIndex(([ancestor]) => `${ancestor}` === expected);
+			if (depth === -1) return null;
+			total += depth;
+		}
+		return total;
+	}
+
+	static closest(overloads: readonly FunctionDefinition[], types: readonly (GenericType | null)[], version: LanguageVersion): FunctionDefinition | null {
+		let closest: FunctionDefinition | null = null;
+		let shortest = Infinity;
+		for (const overload of overloads) {
+			const distance = overload.distance(types, version);
+			if (distance === null || distance >= shortest) continue;
+			closest = overload;
+			shortest = distance;
+		}
+		return closest;
+	}
+
 	static index(overloads: readonly FunctionDefinition[], active: number): number {
 		const index = overloads.findIndex(({ parameters }) => parameters.length > active);
 		return index !== -1 ? index : overloads.length - 1;
 	}
 
-	static pick(overloads: readonly FunctionDefinition[], count: number): FunctionDefinition {
-		return overloads.find(({ parameters }) => parameters.length === count) ?? overloads[FunctionDefinition.index(overloads, count)];
+	static pick(overloads: readonly FunctionDefinition[], types: readonly (GenericType | null)[], version: LanguageVersion): FunctionDefinition {
+		const { length } = types;
+		const counted = overloads.filter(({ parameters }) => parameters.length === length);
+		return FunctionDefinition.closest(counted, types, version) ?? counted.at(0) ?? overloads[FunctionDefinition.index(overloads, length)];
 	}
 }
 //#endregion
