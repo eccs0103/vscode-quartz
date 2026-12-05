@@ -8,22 +8,16 @@ All notable changes to this product vision are documented in this file. The form
 
 - [0018](decisions/0018-a-hover-on-a-type-shows-its-declaration-not-its-members.md) A hover on a type shows its declaration, not its members
 
-### Deprecated
-
-- [0017](decisions/0017-an-operation-on-a-value-that-may-be-null-is-an-error-until-checked.md) An operation on a value that may be null is an error until checked: turned off by the owner, the code stays
-
 ## 2026-12-03
 
 ### Added
 
 - [0015](decisions/0015-code-in-the-braces-of-a-text-works-like-any-code.md) Code in the braces of a text works like any code
 - [0016](decisions/0016-the-editor-marks-what-quartz-refuses-to-read.md) The editor marks what Quartz refuses to read
-- [0017](decisions/0017-an-operation-on-a-value-that-may-be-null-is-an-error-until-checked.md) An operation on a value that may be null is an error until checked
 
 ### Changed
 
 - [0012](decisions/0012-nothing-works-inside-a-comment-a-text-or-a-character.md) Nothing works inside a comment, a text or a character: superseded by 0015
-- [0006](decisions/0006-an-operation-on-a-value-that-may-be-null-is-an-error-until-checked.md) An operation on a value that may be null is an error until checked: superseded by 0017, which is built
 
 ## 2026-12-01
 
@@ -45,6 +39,5 @@ All notable changes to this product vision are documented in this file. The form
 - [0003](decisions/0003-code-snippets.md) Code snippets
 - [0004](decisions/0004-words-reserved-for-later-are-already-suggested.md) Words reserved for later are already suggested
 - [0005](decisions/0005-each-quartz-version-has-its-own-built-in-types-in-the-extension.md) Each Quartz version has its own built-in types in the extension
-- [0006](decisions/0006-an-operation-on-a-value-that-may-be-null-is-an-error-until-checked.md) An operation on a value that may be null is an error until checked
 - [0007](decisions/0007-spaces-and-line-breaks-do-not-change-what-the-editor-understands-or-suggests.md) Spaces and line breaks do not change what the editor understands or suggests
 - [0008](decisions/0008-a-variable-may-have-its-name-and-its-type-on-two-lines.md) A variable may have its name and its type on two lines

@@ -134,7 +134,7 @@ class NullRule implements DiagnosticRule {
 		const isIndexer = token.is("[");
 		if (!isIndexer && !token.isOperator || token.is(":") || token.is("?")) return null;
 		const previous = tokens[index - 1];
-		if (previous !== undefined && NullRule.#isValue(previous)) {
+		if (previous !== undefined && LanguageVersion.endsValue(previous)) {
 			if (isIndexer) return nulls.findIndexer() === null ? index - 1 : null;
 			return nulls.findBinaries(token.symbol).length > 0 ? null : index - 1;
 		}
@@ -150,12 +150,6 @@ class NullRule implements DiagnosticRule {
 		return token.is("[") ? "[]" : token.symbol;
 	}
 
-	static #isValue(token: Token): boolean {
-		const { type } = token;
-		if (type === TokenType.closing || type === TokenType.character) return true;
-		if (type === TokenType.keyword) return LanguageVersion.typeOf(token) !== null;
-		return token.isWord || token.is(")") || token.is("]");
-	}
 }
 //#endregion
 

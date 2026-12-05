@@ -6,6 +6,8 @@ import "adaptive-extender/core";
 export class GenericType {
 	static #nullable: string = "Nullable";
 	static #operation: string = "Function";
+	static #any: string = "Any";
+	static #array: string = "Array";
 
 	#base: string;
 	#inner: readonly GenericType[];
@@ -16,6 +18,12 @@ export class GenericType {
 	}
 
 	static get operation(): GenericType { return new GenericType(GenericType.#operation); }
+
+	static array(items: readonly GenericType[]): GenericType {
+		const [first] = items;
+		const isUniform = first !== undefined && items.every(item => `${item}` === `${first}`);
+		return new GenericType(GenericType.#array, [isUniform ? first : new GenericType(GenericType.#any)]);
+	}
 
 	get base(): string { return this.#base; }
 	get inner(): readonly GenericType[] { return this.#inner; }

@@ -18,6 +18,14 @@ export enum TokenType {
 	bracket = "Bracket",
 	separator = "Separator"
 }
+
+export enum Precedence {
+	disjunction,
+	conjunction,
+	relation,
+	additive,
+	multiplicative
+}
 //#endregion
 
 //#region Token
@@ -28,6 +36,13 @@ export class Token extends Span {
 	static #word: RegExp = /^\w/;
 	static #lead: RegExp = /^(?:return|in|else|and|or)$/;
 	static #symbols: Map<string, string> = new Map([["and", "&"], ["or", "|"]]);
+	static #levels: Map<string, Precedence> = new Map([
+		["|", Precedence.disjunction],
+		["&", Precedence.conjunction],
+		["=", Precedence.relation], ["!=", Precedence.relation], ["<", Precedence.relation], ["<=", Precedence.relation], [">", Precedence.relation], [">=", Precedence.relation],
+		["+", Precedence.additive], ["-", Precedence.additive],
+		["*", Precedence.multiplicative], ["/", Precedence.multiplicative], ["%", Precedence.multiplicative]
+	]);
 
 	#type: TokenType;
 	#value: string;
@@ -57,6 +72,10 @@ export class Token extends Span {
 		const value = this.#value;
 		if (this.#type !== TokenType.keyword) return value;
 		return Token.#symbols.get(value) ?? value;
+	}
+
+	get precedence(): Precedence | null {
+		return this.isOperator ? Token.#levels.get(this.symbol) ?? null : null;
 	}
 
 	get isText(): boolean {

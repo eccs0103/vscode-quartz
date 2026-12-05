@@ -143,6 +143,13 @@ export class LanguageVersion extends SymbolTable {
 		return LanguageVersion.#ofLiteral(source);
 	}
 
+	static endsValue(token: Token): boolean {
+		const { type } = token;
+		if (type === TokenType.closing || type === TokenType.character) return true;
+		if (type === TokenType.keyword) return LanguageVersion.typeOf(token) !== null;
+		return token.isWord || token.is(")") || token.is("]");
+	}
+
 	static #ofToken({ type, value }: Token): GenericType | null {
 		switch (type) {
 		case TokenType.opening:

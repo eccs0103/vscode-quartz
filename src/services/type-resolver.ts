@@ -5,9 +5,9 @@ import { Nullable } from "adaptive-extender/core";
 import { GenericType } from "../models/generic-type.js";
 import { LanguageVersion } from "../models/language-version.js";
 import { type FunctionDefinition, type MemberSet } from "../models/symbol-definitions.js";
-import { TokenType } from "../models/token.js";
+import { Precedence, type Token, TokenType } from "../models/token.js";
 import { type Script } from "./script.js";
-import { BackwardReader } from "./token-reader.js";
+import { BackwardReader, ForwardReader } from "./token-reader.js";
 
 //#region Type resolver
 export class TypeResolver {
@@ -35,8 +35,133 @@ export class TypeResolver {
 		return Nullable.map(this.typeAt(index), type => this.#script.findMembers(type));
 	}
 
-	relationAt(index: number): GenericType | null {
-		return this.#readOperation(index) ?? this.typeAt(index);
+	endsValue(index: number): boolean {
+		const tokens = this.#script.tokens;
+		const token = tokens[index];
+		if (token === undefined || !LanguageVersion.endsValue(token)) return false;
+		if (!token.is(")")) return true;
+		const reader = new BackwardReader(tokens, index);
+		reader.takePaired(")", "(");
+		const head = reader.peek();
+		return head === null || head.type !== TokenType.keyword || head.isLead;
+	}
+
+	left(index: number): GenericType | null {
+		const { precedence } = this.#script.tokens[index];
+		if (precedence === null) return null;
+		return this.#readRange(this.#startOf(index, precedence), index - 1);
+	}
+
+	right(index: number): GenericType | null {
+		if (this.#isTemplate(index)) return null;
+		const { precedence } = this.#script.tokens[index];
+		const level = precedence !== null && this.endsValue(index - 1) ? precedence : Precedence.multiplicative;
+		return this.#readRange(index + 1, this.#endOf(index, level));
+	}
+
+	#isTemplate(index: number): boolean {
+		const tokens = this.#script.tokens;
+		const token = tokens[index];
+		if (token.is("<")) return tokens[index - 1]?.isType === true;
+		if (!token.is(">")) return false;
+		return new BackwardReader(tokens, index - 1).findGeneric()?.isType === true;
+	}
+
+	#startOf(index: number, level: Precedence): number {
+		const tokens = this.#script.tokens;
+		const reader = new BackwardReader(tokens, index - 1);
+		let start = index;
+		for (let token = reader.peek(); token !== null; token = reader.peek()) {
+			const { cursor } = reader;
+			const { precedence } = token;
+			if (precedence !== null && precedence < level && this.endsValue(cursor - 1)) return start;
+			if (start < index && TypeResolver.#opens(tokens[start]) && this.endsValue(cursor)) return start;
+			if (token.is(")") && !this.endsValue(cursor)) return start;
+			if (token.is(")")) reader.takePaired(")", "(");
+			else if (token.is("]")) reader.takePaired("]", "[");
+			else if (token.type === TokenType.closing) reader.skipText();
+			else if (TypeResolver.#isPart(token)) reader.advance();
+			else return start;
+			start = reader.cursor + 1;
+		}
+		return start;
+	}
+
+	#endOf(index: number, level: Precedence): number {
+		const reader = new ForwardReader(this.#script.tokens, index + 1);
+		let end = index;
+		for (let token = reader.peek(); token !== null; token = reader.peek()) {
+			const { precedence } = token;
+			if (precedence !== null && precedence <= level && this.endsValue(reader.cursor - 1)) return end;
+			if (end > index && TypeResolver.#opens(token) && this.endsValue(end)) return end;
+			if (token.is("(")) reader.takePaired("(", ")");
+			else if (token.is("[")) reader.takePaired("[", "]");
+			else if (token.type === TokenType.opening) reader.skipText();
+			else if (TypeResolver.#isPart(token)) reader.advance();
+			else return end;
+			end = reader.cursor - 1;
+		}
+		return end;
+	}
+
+	static #opens(token: Token): boolean {
+		switch (token.type) {
+		case TokenType.identifier:
+		case TokenType.number:
+		case TokenType.character:
+		case TokenType.opening: return true;
+		case TokenType.keyword: return LanguageVersion.typeOf(token) !== null;
+		default: return false;
+		}
+	}
+
+	static #isPart(token: Token): boolean {
+		switch (token.type) {
+		case TokenType.identifier:
+		case TokenType.number:
+		case TokenType.character: return true;
+		case TokenType.operator: return token.precedence !== null || token.is("!") || token.is(".");
+		case TokenType.keyword: return token.isOperator || LanguageVersion.typeOf(token) !== null;
+		default: return false;
+		}
+	}
+
+	#readRange(start: number, end: number): GenericType | null {
+		if (start > end) return null;
+		return this.#readExpression(new ForwardReader(this.#script.tokens, start), end, Precedence.disjunction);
+	}
+
+	#readExpression(reader: ForwardReader, end: number, level: Precedence): GenericType | null {
+		let left = this.#readPrefix(reader, end);
+		while (reader.cursor <= end) {
+			const operator = reader.peek();
+			const precedence = operator?.precedence ?? null;
+			if (operator === null || precedence === null || precedence < level) return left;
+			reader.advance();
+			const right = this.#readExpression(reader, end, precedence + 1);
+			left = this.#apply(left, operator.symbol, right);
+		}
+		return left;
+	}
+
+	#readPrefix(reader: ForwardReader, end: number): GenericType | null {
+		const token = reader.peek();
+		if (token !== null && reader.cursor <= end && token.type === TokenType.operator) {
+			reader.advance();
+			const operand = this.#readPrefix(reader, end);
+			return Nullable.map(operand, type => this.#script.findMembers(type)?.findUnary(token.symbol)?.result ?? type);
+		}
+		const first = reader.cursor;
+		reader.skipOperand();
+		const last = Math.min(reader.cursor - 1, end);
+		return last >= first ? this.typeAt(last) : null;
+	}
+
+	#apply(left: GenericType | null, symbol: string, right: GenericType | null): GenericType | null {
+		if (left === null) return null;
+		const result = this.operations(left, symbol, right).at(-1)?.result;
+		if (result !== undefined) return result;
+		return this.#script.findMembers(left)?.findBinaries(symbol).at(0)?.result ?? null;
 	}
 
 	typeAt(index: number): GenericType | null {
@@ -61,15 +186,32 @@ export class TypeResolver {
 	#readCall(reader: BackwardReader): GenericType | null {
 		const last = reader.cursor - 1;
 		reader.takePaired(")", "(");
+		const first = reader.cursor + 2;
 		if (reader.isAt(">")) return reader.readGeneric();
 		const name = reader.peek()?.isLead === true ? null : reader.takeWord();
 		if (name !== null) return this.#readName(reader, name.value, true);
-		return this.#readOperation(last) ?? this.typeAt(last);
+		return this.#readRange(first, last);
 	}
 
 	#readIndexer(reader: BackwardReader): GenericType | null {
+		const close = reader.cursor;
 		reader.takePaired("]", "[");
-		return this.members(reader.cursor)?.findIndexer()?.result ?? null;
+		const { cursor } = reader;
+		if (!this.endsValue(cursor)) return this.#readArray(cursor + 1, close);
+		return this.members(cursor)?.findIndexer()?.result ?? null;
+	}
+
+	#readArray(open: number, close: number): GenericType | null {
+		const items: (GenericType | null)[] = [];
+		const reader = new ForwardReader(this.#script.tokens, open + 1);
+		while (reader.cursor < close) {
+			const start = reader.cursor;
+			reader.skipItem();
+			items.push(this.#readRange(start, reader.cursor - 1));
+			if (reader.take(",") === null) break;
+		}
+		const types = items.filter(item => item !== null);
+		return types.length === items.length ? GenericType.array(types) : null;
 	}
 
 	#readName(reader: BackwardReader, name: string, isCall: boolean): GenericType | null {
@@ -87,22 +229,15 @@ export class TypeResolver {
 		return isCall && TypeResolver.#isOperation(name, type) ? null : type;
 	}
 
-	#readOperation(index: number): GenericType | null {
-		const reader = new BackwardReader(this.#script.tokens, index);
-		reader.skipValue();
-		const operator = reader.advance();
-		// Not simplified: without the "." check every nested group is resolved twice, so the time doubles per level.
-		if (operator === null || !operator.isOperator || operator.value === ".") return null;
-		const { symbol } = operator;
-		const members = this.members(reader.cursor);
-		if (members === null) return null;
-		const operand = this.typeAt(index);
-		const method = members.findBinaries(symbol).at(0);
-		if (method === undefined) return symbol === "!=" ? this.inequality(members, operand).at(-1)?.result ?? null : null;
-		return (this.binary(members, symbol, operand) ?? method).result;
+	operations(left: GenericType, symbol: string, right: GenericType | null): FunctionDefinition[] {
+		const members = this.#script.findMembers(left);
+		if (members === null) return [];
+		const method = this.#binary(members, symbol, right);
+		if (method !== null) return [method];
+		return symbol === "!=" ? this.#inequality(members, right) : [];
 	}
 
-	binary(members: MemberSet, symbol: string, operand: GenericType | null): FunctionDefinition | null {
+	#binary(members: MemberSet, symbol: string, operand: GenericType | null): FunctionDefinition | null {
 		if (operand === null) return null;
 		for (const [type] of this.#script.version.lineage(operand)) {
 			const method = members.findBinary(symbol, type);
@@ -111,9 +246,9 @@ export class TypeResolver {
 		return null;
 	}
 
-	inequality(members: MemberSet, operand: GenericType | null): FunctionDefinition[] {
+	#inequality(members: MemberSet, operand: GenericType | null): FunctionDefinition[] {
 		if (members.findBinaries("!=").length > 0) return [];
-		const equality = this.binary(members, "=", operand) ?? members.findBinaries("=").at(0);
+		const equality = this.#binary(members, "=", operand) ?? members.findBinaries("=").at(0);
 		if (equality === undefined) return [];
 		const negation = this.#script.findMembers(equality.result)?.findUnary("!") ?? null;
 		return negation === null ? [] : [equality, negation];

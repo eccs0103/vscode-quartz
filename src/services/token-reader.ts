@@ -226,6 +226,7 @@ export class ForwardReader extends TokenReader {
 	skipOperand(): void {
 		const token = this.peek();
 		if (token?.is("(") === true) this.takePaired("(", ")");
+		else if (token?.is("[") === true) this.takePaired("[", "]");
 		else if (token?.isText === true) this.skipText();
 		else if (token?.isWord === true) this.advance();
 		while (true) {
@@ -242,14 +243,6 @@ export class ForwardReader extends TokenReader {
 		}
 	}
 
-	skipRelation(): void {
-		this.skipOperand();
-		while (this.peek()?.type === TokenType.operator) {
-			this.advance();
-			this.skipOperand();
-		}
-	}
-
 	countArguments(): number | null {
 		if (this.take("(") === null) return null;
 		const { cursor } = this;
@@ -259,6 +252,14 @@ export class ForwardReader extends TokenReader {
 
 	countCommas(): number {
 		let commas = 0;
+		while (true) {
+			this.skipItem();
+			if (this.take(",") === null) return commas;
+			commas++;
+		}
+	}
+
+	skipItem(): void {
 		while (true) {
 			const token = this.peek();
 			if (token?.isText === true) {
@@ -270,8 +271,8 @@ export class ForwardReader extends TokenReader {
 			case "[": this.takePaired("[", "]"); break;
 			case ")":
 			case "]":
-			case undefined: return commas;
-			case ",": commas++;
+			case ",":
+			case undefined: return;
 			default: this.advance();
 			}
 		}

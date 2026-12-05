@@ -34,7 +34,7 @@ export class HoverService {
 		case TokenType.character:
 		case TokenType.number: return HoverService.#ofType(LanguageVersion.typeOf(token));
 		case TokenType.operator: return value === "." ? null : HoverService.#ofOperator(resolver, index);
-		case TokenType.keyword: return token.isOperator ? HoverService.#ofLogical(resolver, index) : HoverService.#ofWord(resolver, index);
+		case TokenType.keyword: return token.isOperator ? HoverService.#ofOperator(resolver, index) : HoverService.#ofWord(resolver, index);
 		case TokenType.identifier: return HoverService.#ofWord(resolver, index);
 		default: return null;
 		}
@@ -55,30 +55,18 @@ export class HoverService {
 	static #ofOperator(resolver: TypeResolver, index: number): string | null {
 		const { script } = resolver;
 		const { symbol } = script.tokens[index];
-		const left = resolver.typeAt(index - 1);
-		const right = HoverService.#typeAfter(resolver, index + 1);
+		const right = resolver.right(index);
 		if (right === null) return null;
-		const owner = left ?? right;
-		const members = script.findMembers(owner);
-		if (members === null) return null;
-		const method = left !== null ? resolver.binary(members, symbol, right) : members.findUnary(symbol);
-		if (method !== null) return HoverService.#toMarkdown(method.format(owner.toString()));
-		if (left === null || symbol !== "!=") return null;
-		const [equality, negation] = resolver.inequality(members, right);
-		if (equality === undefined || negation === undefined) return null;
-		return HoverService.#toMarkdown(`${equality.format(owner.toString())}\n${negation.format(equality.result.toString())}`);
-	}
-
-	static #ofLogical(resolver: TypeResolver, index: number): string | null {
-		const { script } = resolver;
-		const { symbol } = script.tokens[index];
-		const left = resolver.relationAt(index - 1);
-		const reader = new ForwardReader(script.tokens, index + 1);
-		reader.skipRelation();
-		const right = resolver.relationAt(reader.cursor - 1);
-		if (left === null || right === null) return null;
-		const method = Nullable.map(script.findMembers(left), members => resolver.binary(members, symbol, right));
-		return Nullable.map(method, definition => HoverService.#toMarkdown(definition.format(left.toString())));
+		if (!resolver.endsValue(index - 1)) {
+			const method = script.findMembers(right)?.findUnary(symbol) ?? null;
+			return Nullable.map(method, definition => HoverService.#toMarkdown(definition.format(right.toString())));
+		}
+		const left = resolver.left(index);
+		if (left === null) return null;
+		const steps = resolver.operations(left, symbol, right);
+		if (steps.length === 0) return null;
+		const lines = steps.map((step, number) => step.format(`${number === 0 ? left : steps[number - 1].result}`));
+		return HoverService.#toMarkdown(lines.join("\n"));
 	}
 
 	static #ofWord(resolver: TypeResolver, index: number): string | null {
@@ -114,19 +102,6 @@ export class HoverService {
 		const extra = overloads.length - 1;
 		const note = extra > 0 ? `\n_+${extra} ${extra === 1 ? "overload" : "overloads"}_` : String.empty;
 		return HoverService.#toMarkdown(overload.format(), note);
-	}
-
-	static #typeAfter(resolver: TypeResolver, index: number): GenericType | null {
-		const { script } = resolver;
-		const reader = new ForwardReader(script.tokens, index);
-		const operator = reader.peek()?.value ?? String.empty;
-		if (/^[-+!]$/.test(operator)) {
-			const operand = HoverService.#typeAfter(resolver, index + 1);
-			const members = Nullable.map(operand, type => script.findMembers(type));
-			return Nullable.map(members, set => set.findUnary(operator)?.result ?? operand);
-		}
-		reader.skipOperand();
-		return resolver.typeAt(reader.cursor - 1);
 	}
 
 	static #toMarkdown(code: string, note: string = String.empty): string {

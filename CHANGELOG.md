@@ -1,9 +1,15 @@
-## 0.8.0 (03.12.2026)
+## 0.8.0 (05.12.2026)
 - Added Quartz `0.9.0` to the setting `quartz.version`; it is now the latest.
 - Added code in the braces of a text, such as `"Hello {user.name}"`: it gets colours, suggestions, hovers and checks like any code. A comment, the rest of a text and a character are never code.
 - Added colours for escapes in texts and characters, such as `\n` and `\{`. An unknown escape is marked as an error.
 - Added errors for what Quartz refuses to read: `Unexpected character '…'` and `Unmatched bracket '{'`.
 - `repeat` is no longer coloured as a keyword.
+- Added types for arrays written in brackets, as Quartz gives them: `[1, 2]` is `Array<Number>`, while `[]` and mixed items such as `[1, "x"]` are `Array<Any>`. Hovers, suggestions and parameter hints now work after them, such as `[1, 2].length()`.
+- Added `to_string(digits)` to the suggestions for numbers in Quartz `0.9.0`, such as `Math.mean(numbers).to_string(2)`.
+- A hover on a type now shows only its declaration, such as `Math from Any` or `Array<Content> from Any`, instead of every member.
+- `!=` now follows Quartz `0.9.0`: `a != b` is `!(a = b)`. Its hover shows both operations, such as `Number.[=](other Any) Boolean` and `Boolean.[!]() Boolean`.
+- An operation now reads its two sides in Quartz's order: `and` before `or`, comparisons before `and`, `+` `-` after `*` `/` `%`, and one level from left to right. In `a != 2 != t` the second `!=` works on a `Boolean`, and `(a = 1 + 2).` suggests the members of `Boolean`.
+- `=` now has a hover, and so does `!=` before Quartz `0.9.0`: an operation is found when its parameter takes the value's type or one of its parent types, such as `Any`.
 
 ## 0.7.0 (02.12.2026)
 - Added the setting `quartz.version`: choose the Quartz version a script is written for (`latest`, `0.8.1`, `0.8.0`, `0.7.1`, `0.7.0`). It decides the built-in types and the rules the editor checks.
