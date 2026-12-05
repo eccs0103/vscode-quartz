@@ -29,11 +29,10 @@ export class FoldingService {
 		const ranges: FoldingRange[] = [];
 		const stack: number[] = [];
 		for (const token of script.tokens) {
-			if (token.isText) continue;
-			const { value } = token;
-			if (value !== "{" && value !== "}") continue;
-			const { line } = script.toRange(token).start;
-			if (value === "{") {
+			const isOpen = token.is("{");
+			if (!isOpen && !token.is("}")) continue;
+			const { line } = script.document.positionAt(token.start);
+			if (isOpen) {
 				const previous = ranges.at(-1);
 				if (previous?.endLine === line) previous.endLine--;
 				stack.push(line);

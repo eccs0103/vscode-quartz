@@ -204,8 +204,9 @@ export class FormattingService {
 			steps.push(0);
 			const leading = steps.findIndex(step => step !== -1);
 			const indent = Math.max(0, level - leading);
-			level = Math.max(0, steps.slice(leading).reduce((sum, step) => sum + step, indent));
+			level = Math.max(0, steps.reduce((sum, step) => sum + step, indent + leading));
 			if (fixed.has(index)) return line;
+			// Not simplified: #findTexts handles a line without text too, but slicing and reading every line made formatting 2-10% slower.
 			if (isPlain) return FormattingService.#toLine(line.trim(), indent, FormattingService.#none);
 			const origin = start + line.length - line.trimStart().length;
 			return FormattingService.#toLine(line.trim(), indent, FormattingService.#findTexts(tokens.slice(first, cursor), origin));
@@ -215,7 +216,7 @@ export class FormattingService {
 
 	static #findTexts(tokens: readonly Token[], origin: number): readonly Span[] {
 		const texts: Span[] = [];
-		const reader = new ForwardReader(tokens, 0);
+		const reader = new ForwardReader(tokens);
 		for (let token = reader.peek(); token !== null; token = reader.peek()) {
 			if (!token.isText) {
 				reader.advance();

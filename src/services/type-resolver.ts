@@ -202,16 +202,17 @@ export class TypeResolver {
 	}
 
 	#readArray(open: number, close: number): GenericType | null {
-		const items: (GenericType | null)[] = [];
+		const types: GenericType[] = [];
 		const reader = new ForwardReader(this.#script.tokens, open + 1);
 		while (reader.cursor < close) {
 			const start = reader.cursor;
 			reader.skipItem();
-			items.push(this.#readRange(start, reader.cursor - 1));
+			const type = this.#readRange(start, reader.cursor - 1);
+			if (type === null) return null;
+			types.push(type);
 			if (reader.take(",") === null) break;
 		}
-		const types = items.filter(item => item !== null);
-		return types.length === items.length ? GenericType.array(types) : null;
+		return GenericType.array(types);
 	}
 
 	#readName(reader: BackwardReader, name: string, isCall: boolean): GenericType | null {

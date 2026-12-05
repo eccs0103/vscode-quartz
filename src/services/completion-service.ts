@@ -27,14 +27,15 @@ export class CompletionService {
 		const parser = new DocumentParser(before, text);
 		const table = parser.parse(version);
 		const { kind, keywords } = parser.place;
+		if (kind === PlaceKind.module) return CompletionService.#getModules(version, isOpen);
+		if (isOpen) return [];
 		const words = keywords.filter(keyword => version.offers(keyword)).map(keyword => CompletionService.#toKeyword(keyword));
 		switch (kind) {
-		case PlaceKind.module: return CompletionService.#getModules(version, isOpen);
-		case PlaceKind.import: return isOpen ? [] : CompletionService.#getImports(script, table, offset);
-		case PlaceKind.member: return isOpen ? [] : CompletionService.#getMembers(new TypeResolver(script, offset), before.length - 2);
-		case PlaceKind.type: return isOpen ? [] : [...words, ...CompletionService.#getTypes(script)];
-		case PlaceKind.value: return isOpen ? [] : CompletionService.#unique([...words, ...CompletionService.#getContext(script, offset)]);
-		default: return isOpen ? [] : words;
+		case PlaceKind.import: return CompletionService.#getImports(script, table, offset);
+		case PlaceKind.member: return CompletionService.#getMembers(new TypeResolver(script, offset), before.length - 2);
+		case PlaceKind.type: return [...words, ...CompletionService.#getTypes(script)];
+		case PlaceKind.value: return CompletionService.#unique([...words, ...CompletionService.#getContext(script, offset)]);
+		default: return words;
 		}
 	}
 

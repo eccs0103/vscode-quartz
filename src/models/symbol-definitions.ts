@@ -115,8 +115,8 @@ export class MemberSet {
 		return this.findMethods(`[${operator}]`).filter(({ parameters }) => parameters.length > 0);
 	}
 
-	findBinary(operator: string, operand: GenericType | null): FunctionDefinition | null {
-		return this.findBinaries(operator).find(({ parameters }) => parameters[0].type.toString() === operand?.toString()) ?? null;
+	findBinary(operator: string, operand: GenericType): FunctionDefinition | null {
+		return this.findBinaries(operator).find(({ parameters }) => parameters[0].type.toString() === operand.toString()) ?? null;
 	}
 }
 //#endregion

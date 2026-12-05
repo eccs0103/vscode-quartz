@@ -26,7 +26,7 @@ export class HighlightService {
 			if (!visible.contains(token.start) || token.type !== TokenType.identifier) continue;
 			const resolver = new TypeResolver(script, token.end);
 			if (!resolver.isOperation(index)) continue;
-			const { line, character } = script.toRange(token).start;
+			const { line, character } = document.positionAt(token.start);
 			const type = tokens[index - 1]?.value === "." ? SemanticTokenTypes.method : SemanticTokenTypes.function;
 			painter.push(line, character, token.value.length, HighlightService.#types.indexOf(type), 0);
 		}

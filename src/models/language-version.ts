@@ -86,8 +86,8 @@ export class LanguageVersion extends SymbolTable {
 		return this.#owners.get(type) ?? null;
 	}
 
-	lineage(type: GenericType): (readonly [GenericType, TypeDefinition])[] {
-		const lineage: (readonly [GenericType, TypeDefinition])[] = [];
+	lineage(type: GenericType): (readonly [GenericType, TypeDefinition, Substitution])[] {
+		const lineage: (readonly [GenericType, TypeDefinition, Substitution])[] = [];
 		const visited = new Set<string>();
 		let next: GenericType | null = type;
 		while (next !== null) {
@@ -96,9 +96,9 @@ export class LanguageVersion extends SymbolTable {
 			// Not simplified: without the visited check, headers whose types inherit each other never end.
 			if (definition === null || visited.has(base)) break;
 			visited.add(base);
-			lineage.push([next, definition]);
 			const { generics, parent } = definition;
 			const substitution: Substitution = new Substitution(generics, inner);
+			lineage.push([next, definition, substitution]);
 			next = Nullable.map(parent, ancestor => substitution.apply(ancestor));
 		}
 		return lineage;
@@ -109,9 +109,8 @@ export class LanguageVersion extends SymbolTable {
 		if (lineage.length === 0) return null;
 		const methods = new Map<string, FunctionDefinition>();
 		const fields = new Map<string, Declaration>();
-		for (const [index, [{ base, inner }, { generics, members }]] of lineage.entries()) {
+		for (const [index, [{ base }, { members }, substitution]] of lineage.entries()) {
 			const owner = index === 0 ? `${type}` : base;
-			const substitution: Substitution = new Substitution(generics, inner);
 			for (const method of members.methods) methods.add(method.format(), method.map(substitution, owner));
 			for (const field of members.fields) fields.add(field.name, field.map(substitution));
 		}

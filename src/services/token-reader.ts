@@ -71,13 +71,72 @@ export class TokenReader {
 }
 //#endregion
 
-//#region Declaration reader
-export class DeclarationReader extends TokenReader {
-	#closings: Map<number, number> | null = null;
-
+//#region Forward reader
+export class ForwardReader extends TokenReader {
 	constructor(tokens: readonly Token[], cursor: number = 0) {
 		super(tokens, cursor, 1);
 	}
+
+	skipOperand(): void {
+		const token = this.peek();
+		if (token?.is("(") === true) this.takePaired("(", ")");
+		else if (token?.is("[") === true) this.takePaired("[", "]");
+		else if (token?.isText === true) this.skipText();
+		else if (token?.isWord === true) this.advance();
+		while (true) {
+			switch (this.peek()?.value) {
+			case "(": this.takePaired("(", ")"); break;
+			case "[": this.takePaired("[", "]"); break;
+			case ".": {
+				this.advance();
+				this.takeWord();
+				break;
+			}
+			default: return;
+			}
+		}
+	}
+
+	countArguments(): number | null {
+		if (this.take("(") === null) return null;
+		const { cursor } = this;
+		const commas = this.countCommas();
+		return this.cursor === cursor ? 0 : commas + 1;
+	}
+
+	countCommas(): number {
+		let commas = 0;
+		while (true) {
+			this.skipItem();
+			if (this.take(",") === null) return commas;
+			commas++;
+		}
+	}
+
+	skipItem(): void {
+		while (true) {
+			const token = this.peek();
+			if (token?.isText === true) {
+				this.skipText();
+				continue;
+			}
+			switch (token?.value) {
+			case "(": this.takePaired("(", ")"); break;
+			case "[": this.takePaired("[", "]"); break;
+			case ")":
+			case "]":
+			case ",":
+			case undefined: return;
+			default: this.advance();
+			}
+		}
+	}
+}
+//#endregion
+
+//#region Declaration reader
+export class DeclarationReader extends ForwardReader {
+	#closings: Map<number, number> | null = null;
 
 	isName(offset: number = 0): boolean {
 		return this.peek(offset)?.type === TokenType.identifier;
@@ -186,14 +245,6 @@ export class BackwardReader extends TokenReader {
 		return reader.peek();
 	}
 
-	skipValue(): void {
-		const token = this.peek();
-		if (token?.isText === true) this.skipText();
-		else if (token?.is(")") === true) this.takePaired(")", "(");
-		else if (token?.is("]") === true) this.takePaired("]", "[");
-		this.takeWord();
-	}
-
 	skipToCall(): boolean {
 		let nested = 0;
 		let blocks = 0;
@@ -213,69 +264,6 @@ export class BackwardReader extends TokenReader {
 			if (nested < 0 || blocks < 0) return false;
 		}
 		return false;
-	}
-}
-//#endregion
-
-//#region Forward reader
-export class ForwardReader extends TokenReader {
-	constructor(tokens: readonly Token[], cursor: number) {
-		super(tokens, cursor, 1);
-	}
-
-	skipOperand(): void {
-		const token = this.peek();
-		if (token?.is("(") === true) this.takePaired("(", ")");
-		else if (token?.is("[") === true) this.takePaired("[", "]");
-		else if (token?.isText === true) this.skipText();
-		else if (token?.isWord === true) this.advance();
-		while (true) {
-			switch (this.peek()?.value) {
-			case "(": this.takePaired("(", ")"); break;
-			case "[": this.takePaired("[", "]"); break;
-			case ".": {
-				this.advance();
-				this.takeWord();
-				break;
-			}
-			default: return;
-			}
-		}
-	}
-
-	countArguments(): number | null {
-		if (this.take("(") === null) return null;
-		const { cursor } = this;
-		const commas = this.countCommas();
-		return this.cursor === cursor ? 0 : commas + 1;
-	}
-
-	countCommas(): number {
-		let commas = 0;
-		while (true) {
-			this.skipItem();
-			if (this.take(",") === null) return commas;
-			commas++;
-		}
-	}
-
-	skipItem(): void {
-		while (true) {
-			const token = this.peek();
-			if (token?.isText === true) {
-				this.skipText();
-				continue;
-			}
-			switch (token?.value) {
-			case "(": this.takePaired("(", ")"); break;
-			case "[": this.takePaired("[", "]"); break;
-			case ")":
-			case "]":
-			case ",":
-			case undefined: return;
-			default: this.advance();
-			}
-		}
 	}
 }
 //#endregion
