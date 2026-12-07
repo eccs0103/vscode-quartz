@@ -22,11 +22,6 @@ class ResolverProbe {
 		const [resolver, index] = ResolverProbe.resolver(source);
 		return Nullable.map(resolver.typeAt(index), type => `${type}`);
 	}
-
-	static operation(source: string): boolean {
-		const [resolver, index] = ResolverProbe.resolver(source);
-		return resolver.isOperation(index);
-	}
 }
 //#endregion
 
@@ -166,29 +161,21 @@ describe("TypeResolver operators", () => {
 		expect(`${resolver.left(plus)}`).toBe("Number");
 	});
 
-	it("gives the two steps of != through = and !", () => {
-		const [resolver] = ResolverProbe.resolver("x : count != 1‸;");
-		const number = new GenericType("Number");
-		expect(resolver.operations(number, "!=", number).map(step => step.format())).toEqual(["Any.[=](other Any) Boolean", "Boolean.[!]() Boolean"]);
-	});
-
-	it("gives no steps for an unknown operator or type", () => {
-		const [resolver] = ResolverProbe.resolver("x : count‸;");
-		expect([resolver.operations(new GenericType("Number"), "&", new GenericType("Number")), resolver.operations(new GenericType("Missing"), "+", new GenericType("Number")), resolver.operations(new GenericType("Number"), "+", null)]).toEqual([[], [], []]);
-	});
-});
-
-describe("TypeResolver operations", () => {
 	it.each([
-		["x : main‸;", true],
-		["x : action‸;", true],
-		["x : text.length‸;", true],
-		["x : text.length‸();", true],
-		["x : count‸;", false],
-		["x : Math‸;", false],
-		["x : missing‸;", false]
-	])("%s is an operation: %s", (source, expected) => {
-		expect(ResolverProbe.operation(source)).toBe(expected);
+		["!=", "Number", "[!=](other Any) Boolean"],
+		["<=", "Number", "[<=](other Number) Boolean"],
+		[">=", "Number", "[>=](other Number) Boolean"],
+		["<=", "Boolean", null],
+		["and", "Boolean", "Boolean.[and](other Boolean) Boolean"]
+	])("builds %s from what Quartz runs, with a %s on the right", (symbol, right, expected) => {
+		const [resolver] = ResolverProbe.resolver("x : count‸;");
+		const left = symbol === "and" ? new GenericType("Boolean") : new GenericType("Number");
+		expect(resolver.operation(left, symbol, new GenericType(right))?.format() ?? null).toBe(expected);
+	});
+
+	it("gives nothing for an unknown operator or type", () => {
+		const [resolver] = ResolverProbe.resolver("x : count‸;");
+		expect([resolver.operation(new GenericType("Number"), "&", new GenericType("Number")), resolver.operation(new GenericType("Missing"), "+", new GenericType("Number")), resolver.operation(new GenericType("Number"), "+", null)]).toEqual([null, null, null]);
 	});
 });
 

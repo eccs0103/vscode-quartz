@@ -2,7 +2,7 @@
 
 > For people who write [Quartz](https://github.com/eccs0103/quartz) scripts, Quartz language is a VS Code extension that colours, formats, checks and completes their code.
 
-Updated 2026-12-04 · [Decisions](decisions/README.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+Updated 2026-12-07 · [Decisions](decisions/README.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 ## Target users
 
@@ -39,4 +39,5 @@ Updated 2026-12-04 · [Decisions](decisions/README.md) · [Changelog](CHANGELOG.
 11. Hovers show clean code, whatever the script looks like ([0013](decisions/0013-hovers-show-clean-code-whatever-the-script-looks-like.md)).
 12. A name that is an operation always looks like one ([0014](decisions/0014-a-name-that-is-an-operation-always-looks-like-one.md)).
 13. The editor marks what Quartz refuses to read ([0016](decisions/0016-the-editor-marks-what-quartz-refuses-to-read.md)).
-14. A hover on a type shows its declaration, not its members ([0018](decisions/0018-a-hover-on-a-type-shows-its-declaration-not-its-members.md)).
+14. A hover on a type shows its name, and the nullable mark hovers like Nullable ([0019](decisions/0019-a-hover-on-a-type-shows-its-name-and-the-nullable-mark-hovers-like-nullable.md)).
+15. Clicking a word marks only the same thing ([0020](decisions/0020-clicking-a-word-marks-only-the-same-thing.md)).

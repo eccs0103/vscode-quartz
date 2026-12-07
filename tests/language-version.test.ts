@@ -108,7 +108,7 @@ describe("LanguageVersion types and modules", () => {
 
 	it("finds a type or nothing", () => {
 		const version = Quartz.version();
-		expect([version.findType("Math")?.format(), version.findType("Missing")]).toEqual(["Math from Any", null]);
+		expect([version.findType("Math")?.format(), version.findType("Missing")]).toEqual(["Math", null]);
 	});
 
 	it("is empty when made without headers", () => {

@@ -15,8 +15,8 @@ Nullable<Content> from Any {
 
 Boolean from Any {
 	[!]() Boolean;
-	[&](other Boolean) Boolean;
-	[|](other Boolean) Boolean;
+	[and](other Boolean) Boolean;
+	[or](other Boolean) Boolean;
 	to_string() String;
 }
 
@@ -29,9 +29,7 @@ Number from Any {
 	[/](other Number) Number;
 	[%](other Number) Number;
 	[<](other Number) Boolean;
-	[<=](other Number) Boolean;
 	[>](other Number) Boolean;
-	[>=](other Number) Boolean;
 	to_string() String;
 	to_string(digits Number) String;
 	is_integer() Boolean;
@@ -49,9 +47,7 @@ Character from Any {
 	[-](offset Number) Character;
 	[-](other Character) Number;
 	[<](other Character) Boolean;
-	[<=](other Character) Boolean;
 	[>](other Character) Boolean;
-	[>=](other Character) Boolean;
 	to_string() String;
 	to_number() Number;
 	is_digit() Boolean;
@@ -72,9 +68,7 @@ String from Array<Character> {
 	[+](other Character) String;
 	[+](other String) String;
 	[<](other String) Boolean;
-	[<=](other String) Boolean;
 	[>](other String) Boolean;
-	[>=](other String) Boolean;
 	to_string() String;
 	length() Number;
 	is_empty() Boolean;

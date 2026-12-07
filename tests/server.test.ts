@@ -4,7 +4,7 @@ import "adaptive-extender/node";
 import { URI } from "adaptive-extender/node";
 import ChildProcess from "node:child_process";
 import { describe, it, expect, vi } from "vitest";
-import { CompletionRequest, ConfigurationRequest, DidChangeConfigurationNotification, DidCloseTextDocumentNotification, DidOpenTextDocumentNotification, DocumentFormattingRequest, ExitNotification, FoldingRangeRequest, HoverRequest, InitializedNotification, InitializeRequest, type InitializeResult, type ProtocolConnection, type PublishDiagnosticsParams, PublishDiagnosticsNotification, RegistrationRequest, SemanticTokensRangeRequest, SemanticTokensRefreshRequest, ShowMessageRequest, type ShowMessageRequestParams, ShutdownRequest, SignatureHelpRequest } from "vscode-languageserver-protocol";
+import { CompletionRequest, ConfigurationRequest, DidChangeConfigurationNotification, DidCloseTextDocumentNotification, DidOpenTextDocumentNotification, DocumentFormattingRequest, DocumentHighlightRequest, ExitNotification, FoldingRangeRequest, HoverRequest, InitializedNotification, InitializeRequest, type InitializeResult, type ProtocolConnection, type PublishDiagnosticsParams, PublishDiagnosticsNotification, RegistrationRequest, SemanticTokensRangeRequest, SemanticTokensRefreshRequest, ShowMessageRequest, type ShowMessageRequestParams, ShutdownRequest, SignatureHelpRequest } from "vscode-languageserver-protocol";
 import { createProtocolConnection, StreamMessageReader, StreamMessageWriter } from "vscode-languageserver-protocol/node.js";
 
 //#region Server session
@@ -84,7 +84,7 @@ describe("Language server over stdio", () => {
 		const text = "from \"system\" use { Math };\nmain() Null {\n\tmyValue Number : Math.pi();\n\tx:1;\n}\n";
 		try {
 			const { capabilities } = await session.start();
-			expect([capabilities.hoverProvider, capabilities.documentFormattingProvider, capabilities.foldingRangeProvider, capabilities.completionProvider?.triggerCharacters, capabilities.signatureHelpProvider?.triggerCharacters, capabilities.semanticTokensProvider?.legend.tokenTypes, capabilities.workspace?.workspaceFolders?.supported]).toEqual([true, true, true, [".", "\""], ["(", ","], ["function", "method"], true]);
+			expect([capabilities.hoverProvider, capabilities.documentHighlightProvider, capabilities.documentFormattingProvider, capabilities.foldingRangeProvider, capabilities.completionProvider?.triggerCharacters, capabilities.signatureHelpProvider?.triggerCharacters, capabilities.semanticTokensProvider?.legend.tokenTypes, capabilities.workspace?.workspaceFolders?.supported]).toEqual([true, true, true, true, [".", "\""], ["(", ","], ["function", "method", "variable", "property"], true]);
 
 			await connection.sendNotification(DidOpenTextDocumentNotification.type, { textDocument: { uri, languageId: "qrz", version: 1, text } });
 			const opened = await session.diagnostics(uri, 1);
@@ -92,6 +92,9 @@ describe("Language server over stdio", () => {
 
 			const hover = await connection.sendRequest(HoverRequest.type, { textDocument: { uri }, position: { line: 2, character: 23 } });
 			expect(hover?.contents).toEqual({ kind: "markdown", value: "```quartz\nMath.pi() Number\n```" });
+
+			const marks = await connection.sendRequest(DocumentHighlightRequest.type, { textDocument: { uri }, position: { line: 2, character: 2 } });
+			expect(marks).toEqual([{ range: { start: { line: 2, character: 1 }, end: { line: 2, character: 8 } }, kind: 3 }]);
 
 			const completion = await connection.sendRequest(CompletionRequest.type, { textDocument: { uri }, position: { line: 2, character: 23 } });
 			expect(Array.isArray(completion) && completion.some(({ label }) => label === "pi")).toBe(true);
@@ -106,7 +109,7 @@ describe("Language server over stdio", () => {
 			expect(ranges).toEqual([{ startLine: 1, endLine: 4 }]);
 
 			const tokens = await connection.sendRequest(SemanticTokensRangeRequest.type, { textDocument: { uri }, range: { start: { line: 0, character: 0 }, end: { line: 5, character: 0 } } });
-			expect(tokens?.data).toEqual([1, 0, 4, 0, 0, 1, 23, 2, 1, 0]);
+			expect(tokens?.data).toEqual([1, 0, 4, 0, 0, 1, 1, 7, 2, 0, 0, 22, 2, 1, 0]);
 
 			session.version = "9.9.9";
 			await connection.sendNotification(DidChangeConfigurationNotification.type, { settings: null });

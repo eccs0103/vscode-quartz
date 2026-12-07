@@ -136,7 +136,7 @@ class NullRule implements DiagnosticRule {
 		const previous = tokens[index - 1];
 		if (previous !== undefined && LanguageVersion.endsValue(previous)) {
 			if (isIndexer) return nulls.findIndexer() === null ? index - 1 : null;
-			return nulls.findBinaries(token.symbol).length > 0 ? null : index - 1;
+			return nulls.findBinaries(token.value).length > 0 ? null : index - 1;
 		}
 		if (isIndexer || token.type !== TokenType.operator || nulls.findUnary(token.value) !== null) return null;
 		const reader = new ForwardReader(tokens, index + 1);
@@ -147,7 +147,7 @@ class NullRule implements DiagnosticRule {
 	static #labelOf(tokens: readonly Token[], index: number): string {
 		const token = tokens[index];
 		if (token.is(".")) return tokens[index + 1].value;
-		return token.is("[") ? "[]" : token.symbol;
+		return token.is("[") ? "[]" : token.value;
 	}
 
 }

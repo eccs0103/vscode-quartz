@@ -73,7 +73,7 @@ describe("Token operators", () => {
 		["%", Precedence.multiplicative]
 	])("%s has its level", (value, precedence) => {
 		const token = new Token(TokenType.operator, value, 0);
-		expect([token.isOperator, token.symbol, token.precedence]).toEqual([true, value, precedence]);
+		expect([token.isOperator, token.precedence]).toEqual([true, precedence]);
 	});
 
 	it.each(["!", ".", ":", "?"])("%s is an operator without a level", (value) => {
@@ -81,14 +81,14 @@ describe("Token operators", () => {
 		expect([token.isOperator, token.precedence]).toEqual([true, null]);
 	});
 
-	it.each([["and", "&", Precedence.conjunction], ["or", "|", Precedence.disjunction]])("keyword %s works as %s", (value, symbol, precedence) => {
+	it.each([["and", Precedence.conjunction], ["or", Precedence.disjunction]])("keyword %s is an operator with its level", (value, precedence) => {
 		const token = new Token(TokenType.keyword, value, 0);
-		expect([token.isOperator, token.symbol, token.precedence]).toEqual([true, symbol, precedence]);
+		expect([token.isOperator, token.precedence]).toEqual([true, precedence]);
 	});
 
 	it.each(["and", "or"])("identifier %s is no operator", (value) => {
 		const token = new Token(TokenType.identifier, value, 0);
-		expect([token.isOperator, token.symbol, token.precedence]).toEqual([false, value, null]);
+		expect([token.isOperator, token.precedence]).toEqual([false, null]);
 	});
 
 	it.each([TokenType.literal, TokenType.character, TokenType.identifier])("a %s with an operator's text is no operator", (type) => {

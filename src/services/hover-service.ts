@@ -3,9 +3,9 @@
 import "adaptive-extender/core";
 import { Nullable } from "adaptive-extender/core";
 import { type Hover, MarkupKind, type Position } from "vscode-languageserver-types";
-import { type GenericType } from "../models/generic-type.js";
+import { GenericType } from "../models/generic-type.js";
 import { LanguageVersion } from "../models/language-version.js";
-import { type Declaration, FunctionDefinition } from "../models/symbol-definitions.js";
+import { type Declaration, FunctionDefinition, type TypeDefinition } from "../models/symbol-definitions.js";
 import { type Token, TokenType } from "../models/token.js";
 import { type Script } from "./script.js";
 import { TypeResolver } from "./type-resolver.js";
@@ -34,7 +34,7 @@ export class HoverService {
 		case TokenType.closing: return HoverService.#ofText(script, token, script.tokens[index - 1]);
 		case TokenType.character:
 		case TokenType.number: return HoverService.#ofType(LanguageVersion.typeOf(token));
-		case TokenType.operator: return value === "." ? null : HoverService.#ofOperator(resolver, index);
+		case TokenType.operator: return HoverService.#ofSign(resolver, index, value);
 		case TokenType.keyword: return token.isOperator ? HoverService.#ofOperator(resolver, index) : HoverService.#ofWord(resolver, index);
 		case TokenType.identifier: return HoverService.#ofWord(resolver, index);
 		default: return null;
@@ -53,23 +53,34 @@ export class HoverService {
 		return Nullable.map(type, known => HoverService.#toMarkdown(known.toString()));
 	}
 
+	static #ofSign(resolver: TypeResolver, index: number, value: string): string | null {
+		switch (value) {
+		case ".": return null;
+		case "?": return HoverService.#ofDefinition(resolver.script.version.findType(GenericType.nullable));
+		default: return HoverService.#ofOperator(resolver, index);
+		}
+	}
+
+	static #ofDefinition(definition: TypeDefinition | null): string | null {
+		return Nullable.map(definition, known => HoverService.#toMarkdown(known.format()));
+	}
+
 	static #ofOperator(resolver: TypeResolver, index: number): string | null {
 		const { script } = resolver;
-		const { symbol, value } = script.tokens[index];
+		const { value } = script.tokens[index];
 		const right = resolver.right(index);
 		if (right === null) return null;
 		if (!resolver.endsValue(index - 1)) {
-			const method = script.findMembers(right)?.findUnary(symbol) ?? null;
+			const method = script.findMembers(right)?.findUnary(value) ?? null;
 			return Nullable.map(method, definition => HoverService.#toMarkdown(definition.format(right.toString())));
 		}
 		const left = resolver.left(index);
 		if (left === null) return null;
-		const steps = resolver.operations(left, symbol, right);
-		if (steps.length === 0) return null;
+		const operation = resolver.operation(left, value, right);
+		if (operation === null) return null;
 		const stop = HoverService.#stops.get(value);
-		if (stop !== undefined) return HoverService.#toMarkdown(`${left} ${value} ${right} ${steps[steps.length - 1].result}`, `\n_Stops early: the right side runs only when the left side is \`${stop}\`._`);
-		const lines = steps.map((step, number) => step.format(`${number === 0 ? left : steps[number - 1].result}`));
-		return HoverService.#toMarkdown(lines.join("\n"));
+		const note = stop !== undefined ? `\n_Stops early: the right side runs only when the left side is \`${stop}\`._` : String.empty;
+		return HoverService.#toMarkdown(operation.format(`${left}`), note);
 	}
 
 	static #ofWord(resolver: TypeResolver, index: number): string | null {

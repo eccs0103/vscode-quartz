@@ -27,6 +27,7 @@
 		"src/view/folding-service.ts",
 		"src/view/formatting-service.ts",
 		"src/view/highlight-service.ts",
+		"src/view/occurrence-service.ts",
 		"src/view/validation-service.ts"
 	]
 }

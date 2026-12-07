@@ -35,10 +35,9 @@ export class Token extends Span {
 	static #name: RegExp = /^[A-Za-z_]/;
 	static #word: RegExp = /^\w/;
 	static #lead: RegExp = /^(?:return|in|else|and|or)$/;
-	static #symbols: Map<string, string> = new Map([["and", "&"], ["or", "|"]]);
 	static #levels: Map<string, Precedence> = new Map([
-		["|", Precedence.disjunction],
-		["&", Precedence.conjunction],
+		["or", Precedence.disjunction], ["|", Precedence.disjunction],
+		["and", Precedence.conjunction], ["&", Precedence.conjunction],
 		["=", Precedence.relation], ["!=", Precedence.relation], ["<", Precedence.relation], ["<=", Precedence.relation], [">", Precedence.relation], [">=", Precedence.relation],
 		["+", Precedence.additive], ["-", Precedence.additive],
 		["*", Precedence.multiplicative], ["/", Precedence.multiplicative], ["%", Precedence.multiplicative]
@@ -65,17 +64,11 @@ export class Token extends Span {
 
 	get isOperator(): boolean {
 		const type = this.#type;
-		return type === TokenType.operator || type === TokenType.keyword && Token.#symbols.has(this.#value);
-	}
-
-	get symbol(): string {
-		const value = this.#value;
-		if (this.#type !== TokenType.keyword) return value;
-		return Token.#symbols.get(value) ?? value;
+		return type === TokenType.operator || type === TokenType.keyword && Token.#levels.has(this.#value);
 	}
 
 	get precedence(): Precedence | null {
-		return this.isOperator ? Token.#levels.get(this.symbol) ?? null : null;
+		return this.isOperator ? Token.#levels.get(this.#value) ?? null : null;
 	}
 
 	get isText(): boolean {

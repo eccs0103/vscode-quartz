@@ -18,6 +18,7 @@ export class GenericType {
 	}
 
 	static get operation(): GenericType { return new GenericType(GenericType.#operation); }
+	static get nullable(): string { return GenericType.#nullable; }
 
 	static array(items: readonly GenericType[]): GenericType {
 		const [first] = items;

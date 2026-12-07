@@ -173,11 +173,11 @@ describe("MemberSet", () => {
 
 describe("TypeDefinition", () => {
 	it.each([
-		["Math from Any {}", "Math from Any", false],
+		["Math from Any {}", "Math", false],
 		["Any {}", "Any", false],
-		["Array<Content> from Any {}", "Array<Content> from Any", true],
-		["Pair<Key, Value> from Any {}", "Pair<Key, Value> from Any", true],
-		["String from Array<Character> {}", "String from Array<Character>", false]
+		["Array<Content> from Any {}", "Array<Content>", true],
+		["Pair<Key, Value> from Any {}", "Pair<Key, Value>", true],
+		["String from Array<Character> {}", "String", false]
 	])("%s formats as its declaration", (header, expected, isTemplate) => {
 		const [definition] = new HeaderParser(header).parse();
 		expect([definition.format(), definition.isTemplate]).toEqual([expected, isTemplate]);

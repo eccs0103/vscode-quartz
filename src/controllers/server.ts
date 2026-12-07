@@ -12,6 +12,7 @@ import { SymbolService } from "../services/symbol-service.js";
 import { FoldingService } from "../view/folding-service.js";
 import { FormattingService } from "../view/formatting-service.js";
 import { HighlightService } from "../view/highlight-service.js";
+import { OccurrenceService } from "../view/occurrence-service.js";
 import { ValidationService } from "../view/validation-service.js";
 
 //#region Language server
@@ -40,6 +41,7 @@ class LanguageServer extends Controller {
 		connection.onSignatureHelp(event => this.#respond(event.textDocument, null, script => SignatureService.getSignatureHelp(script, event.position)));
 		connection.onHover(event => this.#respond(event.textDocument, null, script => HoverService.getHover(script, event.position)));
 		connection.onDocumentFormatting(event => this.#respond(event.textDocument, [], script => FormattingService.getEdits(script)));
+		connection.onDocumentHighlight(event => this.#respond(event.textDocument, [], script => OccurrenceService.getOccurrences(script, event.position)));
 		connection.onFoldingRanges(event => this.#respond(event.textDocument, [], script => FoldingService.getRanges(script)));
 		connection.languages.semanticTokens.onRange(event => this.#respond(event.textDocument, { data: [] }, script => this.#highlight(script, event.range)));
 		documents.listen(connection);
@@ -59,6 +61,7 @@ class LanguageServer extends Controller {
 				signatureHelpProvider: { triggerCharacters: ["(", ","], retriggerCharacters: [","] },
 				documentFormattingProvider: true,
 				hoverProvider: true,
+				documentHighlightProvider: true,
 				foldingRangeProvider: true,
 				semanticTokensProvider: { legend: { tokenTypes: Array.from(HighlightService.types), tokenModifiers: [] }, range: true }
 			}

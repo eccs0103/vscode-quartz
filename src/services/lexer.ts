@@ -42,7 +42,7 @@ class Nesting {
 //#region Lexer
 export class Lexer {
 	static #pattern: RegExp = /(\/\/[^\n\r]*|\/\*[^]*?(?:\*\/|$))|(\p{Nd}+(?:\.\p{Nd}+)?)|(")|('(?:\\.|[^'\r\n])*'?)|([><!]=?|[=+\-*/%:?&|.])|([A-Za-z_][\p{L}\p{Mn}\p{Nd}\p{Pc}]*)|([(){}[\]])|([;,])|(\S)/gu;
-	static #pattern2: RegExp = /(\/\/[^\n\r]*|\/\*[^]*?(?:\*\/|$))|([0-9]+(?:\.[0-9]+)?)|(")|('(?:\\.|[^'\r\n])*'?)|([><!]=?|[=+\-*/%:?&|.])|([A-Za-z_][A-Za-z0-9_]*)|([(){}[\]])|([;,])|([^ \t\r\n])/gu;
+	static #pattern2: RegExp = /(\/\/[^\n\r]*|\/\*[^]*?(?:\*\/|$))|([0-9]+(?:\.[0-9]+)?)|(")|('(?:\\.|[^'\r\n])*'?)|([><!]=?|[=+\-*/%:?.])|([A-Za-z_][A-Za-z0-9_]*)|([(){}[\]])|([;,])|([^ \t\r\n])/gu;
 	static #types: readonly (TokenType | null)[] = [TokenType.comment, TokenType.number, TokenType.opening, TokenType.character, TokenType.operator, TokenType.identifier, TokenType.bracket, TokenType.separator, null];
 	static #textPattern: RegExp = /((?:[^"\\\r\n]|\\.?)+)|(")/y;
 	static #textPattern2: RegExp = /((?:[^"\\{\r\n]|\\.?)+)|(")|(\{)/y;
@@ -51,7 +51,6 @@ export class Lexer {
 	static #character2: RegExp = /^'(?:[^'\\\r\n]|\\[ntr0\\"'{}])'$/;
 	static #escapes: RegExp = /\\[ntr0\\"'{}]|(\\)/g;
 	static #breaks: RegExp = /[\r\n]/;
-	static #removed: RegExp = /^[&|]$/;
 
 	#code: string;
 	#offset: number = 0;
@@ -92,7 +91,6 @@ export class Lexer {
 		const type = Lexer.#types[match.indexOf(value, 1) - 1];
 		if (type === null) return this.#refuse(end, value);
 		const token = this.#push(this.#classify(type, value, version), value, match.index);
-		if (hasHoles && type === TokenType.operator && Lexer.#removed.test(value)) this.#issues.push(new Issue(`Unexpected ${value}`, token));
 		if (type !== TokenType.character) return;
 		const character = hasHoles ? Lexer.#character2 : Lexer.#character;
 		if (!character.test(value)) this.#refuse(token.start, "'");

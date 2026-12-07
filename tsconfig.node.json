@@ -24,6 +24,7 @@
 		"tests/import-definition.test.ts",
 		"tests/language-version.test.ts",
 		"tests/lexer.test.ts",
+		"tests/occurrence-service.test.ts",
 		"tests/place.test.ts",
 		"tests/script.test.ts",
 		"tests/server.test.ts",

@@ -73,7 +73,7 @@ describe("HeaderParser shapes", () => {
 	});
 
 	it("reads several types", () => {
-		expect(new HeaderParser("A {\n}\nB from A {\n\tf() Null;\n}\nC from B {\n}").parse().map(definition => definition.format())).toEqual(["A", "B from A", "C from B"]);
+		expect(new HeaderParser("A {\n}\nB from A {\n\tf() Null;\n}\nC from B {\n}").parse().map(({ name, parent }) => `${name} ${parent}`)).toEqual(["A null", "B A", "C B"]);
 	});
 
 	it.each([

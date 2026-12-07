@@ -22,11 +22,6 @@ export class TypeResolver {
 	get offset(): number { return this.#offset; }
 	get script(): Script { return this.#script; }
 
-	isOperation(index: number): boolean {
-		const { type, value } = this.#script.tokens[index];
-		return type === TokenType.identifier && TypeResolver.#isOperation(value, this.typeAt(index));
-	}
-
 	static #isOperation(name: string, type: GenericType | null): boolean {
 		return type !== null && type.isOperation && type.base !== name;
 	}
@@ -139,7 +134,7 @@ export class TypeResolver {
 			if (operator === null || precedence === null || precedence < level) return left;
 			reader.advance();
 			const right = this.#readExpression(reader, end, precedence + 1);
-			left = this.#apply(left, operator.symbol, right);
+			left = this.#apply(left, operator.value, right);
 		}
 		return left;
 	}
@@ -149,7 +144,7 @@ export class TypeResolver {
 		if (token !== null && reader.cursor <= end && token.type === TokenType.operator) {
 			reader.advance();
 			const operand = this.#readPrefix(reader, end);
-			return Nullable.map(operand, type => this.#script.findMembers(type)?.findUnary(token.symbol)?.result ?? type);
+			return Nullable.map(operand, type => this.#script.findMembers(type)?.findUnary(token.value)?.result ?? type);
 		}
 		const first = reader.cursor;
 		reader.skipOperand();
@@ -159,8 +154,8 @@ export class TypeResolver {
 
 	#apply(left: GenericType | null, symbol: string, right: GenericType | null): GenericType | null {
 		if (left === null) return null;
-		const result = this.operations(left, symbol, right).at(-1)?.result;
-		if (result !== undefined) return result;
+		const operation = this.operation(left, symbol, right);
+		if (operation !== null) return operation.result;
 		return this.#script.findMembers(left)?.findBinaries(symbol).at(0)?.result ?? null;
 	}
 
@@ -245,12 +240,17 @@ export class TypeResolver {
 		return FunctionDefinition.pick(overloads, this.arguments(open), this.#script.version);
 	}
 
-	operations(left: GenericType, symbol: string, right: GenericType | null): FunctionDefinition[] {
+	operation(left: GenericType, symbol: string, right: GenericType | null): FunctionDefinition | null {
 		const members = this.#script.findMembers(left);
-		if (members === null) return [];
+		if (members === null) return null;
 		const method = this.#binary(members, symbol, right);
-		if (method !== null) return [method];
-		return symbol === "!=" ? this.#inequality(members, right) : [];
+		if (method !== null || members.findBinaries(symbol).length > 0) return method;
+		switch (symbol) {
+		case "!=": return this.#negate(members, right);
+		case "<=": return this.#include(members, "<", right);
+		case ">=": return this.#include(members, ">", right);
+		default: return null;
+		}
 	}
 
 	#binary(members: MemberSet, symbol: string, operand: GenericType | null): FunctionDefinition | null {
@@ -262,12 +262,23 @@ export class TypeResolver {
 		return null;
 	}
 
-	#inequality(members: MemberSet, operand: GenericType | null): FunctionDefinition[] {
-		if (members.findBinaries("!=").length > 0) return [];
-		const equality = this.#binary(members, "=", operand) ?? members.findBinaries("=").at(0);
-		if (equality === undefined) return [];
+	#negate(members: MemberSet, operand: GenericType | null): FunctionDefinition | null {
+		const equality = this.#equality(members, operand);
+		if (equality === null) return null;
 		const negation = this.#script.findMembers(equality.result)?.findUnary("!") ?? null;
-		return negation === null ? [] : [equality, negation];
+		return Nullable.map(negation, ({ result }) => new FunctionDefinition("[!=]", equality.parameters, result, null));
+	}
+
+	#include(members: MemberSet, strict: string, operand: GenericType | null): FunctionDefinition | null {
+		const order = this.#binary(members, strict, operand);
+		const equality = this.#equality(members, operand);
+		if (order === null || equality === null) return null;
+		const union = Nullable.map(this.#script.findMembers(order.result), owner => this.#binary(owner, "or", equality.result));
+		return Nullable.map(union, ({ result }) => new FunctionDefinition(`[${strict}=]`, order.parameters, result, null));
+	}
+
+	#equality(members: MemberSet, operand: GenericType | null): FunctionDefinition | null {
+		return this.#binary(members, "=", operand) ?? members.findBinaries("=").at(0) ?? null;
 	}
 
 	#typeOf(name: string, isFunction: boolean): GenericType | null {

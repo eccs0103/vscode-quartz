@@ -56,12 +56,12 @@ describe("HoverService overloads by argument types", () => {
 });
 
 describe("HoverService and / or", () => {
-	it("explains and without its sign", () => {
-		expect(HoverProbe.text("a Boolean : true;\nb Boolean : a an‸d false;")).toBe("```quartz\nBoolean and Boolean Boolean\n```\n_Stops early: the right side runs only when the left side is `true`._");
+	it("explains and as an operation of Boolean", () => {
+		expect(HoverProbe.text("a Boolean : true;\nb Boolean : a an‸d false;")).toBe("```quartz\nBoolean.[and](other Boolean) Boolean\n```\n_Stops early: the right side runs only when the left side is `true`._");
 	});
 
-	it("explains or without its sign", () => {
-		expect(HoverProbe.text("a Boolean : true;\nb Boolean : a o‸r false;")).toBe("```quartz\nBoolean or Boolean Boolean\n```\n_Stops early: the right side runs only when the left side is `false`._");
+	it("explains or as an operation of Boolean", () => {
+		expect(HoverProbe.text("a Boolean : true;\nb Boolean : a o‸r false;")).toBe("```quartz\nBoolean.[or](other Boolean) Boolean\n```\n_Stops early: the right side runs only when the left side is `false`._");
 	});
 });
 
@@ -80,10 +80,12 @@ describe("HoverService kinds", () => {
 		["re‸turn;", null],
 		["count Number : 1;\nx : cou‸nt;", "count Number"],
 		["count Number : 1;\n{ count String : \"\"; x : cou‸nt; }", "count String"],
-		["x : Ma‸th;", "Math from Any"],
-		["x : Num‸ber;", "Number from Any"],
-		["x : Arr‸ay;", "Array<Content> from Any"],
-		["x : Str‸ing;", "String from Array<Character>"],
+		["x : Ma‸th;", "Math"],
+		["x : Num‸ber;", "Number"],
+		["x : Arr‸ay;", "Array<Content>"],
+		["x Number‸? : null;", "Nullable<Content>"],
+		["x Nul‸lable<Number> : null;", "Nullable<Content>"],
+		["x : Str‸ing;", "String"],
 		["x : ma‸in;", "@Workspace.main() Null"],
 		["x : \"a\".len‸gth();", "String.length() Number"],
 		["x : \"a\".tri‸m();", "String.trim() String"],
@@ -98,7 +100,10 @@ describe("HoverService kinds", () => {
 		["x : ‸!true;", "Boolean.[!]() Boolean"],
 		["x : 1 <‸= 2;", "Number.[<=](other Number) Boolean"],
 		["x : 1 ‸= 2;", "Number.[=](other Any) Boolean"],
-		["x : 1 !‸= 2;", "Number.[=](other Any) Boolean\nBoolean.[!]() Boolean"],
+		["x : 1 !‸= 2;", "Number.[!=](other Any) Boolean"],
+		["x : 1 <‸= 2;", "Number.[<=](other Number) Boolean"],
+		["x : \"a\" >‸= \"b\";", "String.[>=](other String) Boolean"],
+		["x : 3 <‸= true;", null],
 		["x : 'a' ‸+ \"b\";", "Character.[+](other String) String"],
 		["x : 'a' ‸+ 1;", "Character.[+](offset Number) Character"],
 		["x : [1] ‸+ 2;", "Array<Number>.[+](other Number) Array<Number>"],
@@ -112,7 +117,7 @@ describe("HoverService kinds", () => {
 	});
 
 	it("names the module of an imported type", () => {
-		expect(HoverProbe.text("from \"system\" use { Math };\nx : Ma‸th;")).toBe("```quartz\nMath from Any\n```\n_from \"system\"_");
+		expect(HoverProbe.text("from \"system\" use { Math };\nx : Ma‸th;")).toBe("```quartz\nMath\n```\n_from \"system\"_");
 	});
 
 	it.each(["‸\"system\"", "\"sys‸tem\"", "\"system‸\""])("shows the module's types on %s of an import", (source) => {

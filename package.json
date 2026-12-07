@@ -47,7 +47,9 @@
 				"language": "qrz",
 				"scopes": {
 					"function": [ "entity.name.function.qrz" ],
-					"method": [ "entity.name.function.method.qrz" ]
+					"method": [ "entity.name.function.method.qrz" ],
+					"variable": [ "variable.other.readwrite.qrz" ],
+					"property": [ "variable.other.readwrite.property.qrz" ]
 				}
 			}
 		],
@@ -57,9 +59,7 @@
 				"scopeName": "source.qrz",
 				"path": "./syntaxes/qrz.tmLanguage.json",
 				"tokenTypes": {
-					"meta.interpolation.qrz": "other",
-					"meta.interpolation.qrz string": "string",
-					"meta.interpolation.qrz comment": "comment"
+					"punctuation.definition.interpolation.qrz": "other"
 				}
 			}
 		]

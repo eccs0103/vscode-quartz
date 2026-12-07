@@ -1,7 +1,6 @@
 "use strict";
 
 import "adaptive-extender/core";
-import { Nullable } from "adaptive-extender/core";
 import { type GenericType, type Substitution } from "./generic-type.js";
 import { type LanguageVersion } from "./language-version.js";
 import { type Span } from "./span.js";
@@ -175,8 +174,7 @@ export class TypeDefinition {
 
 	format(): string {
 		const generics = this.isTemplate ? `<${this.#generics.join(", ")}>` : String.empty;
-		const parent = Nullable.map(this.#parent, name => ` from ${name}`) ?? String.empty;
-		return `${this.#name}${generics}${parent}`;
+		return `${this.#name}${generics}`;
 	}
 }
 //#endregion

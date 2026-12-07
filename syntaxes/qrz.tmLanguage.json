@@ -67,6 +67,19 @@
 					"end": "\\}|(?=$)",
 					"endCaptures": { "0": { "name": "punctuation.definition.interpolation.end.qrz" } },
 					"patterns": [
+						{ "include": "#blocks" },
+						{ "include": "$self" }
+					]
+				}
+			]
+		},
+		"blocks": {
+			"patterns": [
+				{
+					"begin": "\\{",
+					"end": "\\}|(?=$)",
+					"patterns": [
+						{ "include": "#blocks" },
 						{ "include": "$self" }
 					]
 				}
@@ -126,7 +139,7 @@
 				{ "name": "keyword.control.qrz", "match": "\\b(return)\\b" },
 				{ "name": "keyword.control.qrz", "match": "\\b(use|from)\\b" },
 				{ "name": "keyword.control.qrz", "match": "\\b(to|as|is)\\b" },
-				{ "name": "keyword.operator.logical.qrz", "match": "\\b(and|or)\\b" }
+				{ "name": "keyword.operator.expression.qrz", "match": "\\b(and|or)\\b" }
 			]
 		},
 		"modifiers": {

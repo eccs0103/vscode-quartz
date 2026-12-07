@@ -66,7 +66,7 @@ describe("Lexer names and digits by version", () => {
 	});
 
 	it("refuses & and | only from 0.9.0", () => {
-		expect([LexerProbe.issues("a & b | c"), LexerProbe.issues("a & b | c", "0.8.1")]).toEqual([["Unexpected & @2-3", "Unexpected | @6-7"], []]);
+		expect([LexerProbe.issues("a & b | c"), LexerProbe.issues("a & b | c", "0.8.1")]).toEqual([["Unexpected character '&' @2-3", "Unexpected character '|' @6-7"], []]);
 	});
 
 	it("refuses an unknown character and goes on", () => {

@@ -2,6 +2,17 @@
 
 All notable changes to this product vision are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2026-12-07
+
+### Added
+
+- [0019](decisions/0019-a-hover-on-a-type-shows-its-name-and-the-nullable-mark-hovers-like-nullable.md) A hover on a type shows its name, and the nullable mark hovers like Nullable
+- [0020](decisions/0020-clicking-a-word-marks-only-the-same-thing.md) Clicking a word marks only the same thing
+
+### Changed
+
+- [0019](decisions/0019-a-hover-on-a-type-shows-its-name-and-the-nullable-mark-hovers-like-nullable.md) supersedes [0018](decisions/0018-a-hover-on-a-type-shows-its-declaration-not-its-members.md): a type hover shows its name without the parent, and the nullable mark hovers like Nullable
+
 ## 2026-12-04
 
 ### Added
@@ -17,7 +28,7 @@ All notable changes to this product vision are documented in this file. The form
 
 ### Changed
 
-- [0012](decisions/0012-nothing-works-inside-a-comment-a-text-or-a-character.md) Nothing works inside a comment, a text or a character: superseded by 0015
+- [0015](decisions/0015-code-in-the-braces-of-a-text-works-like-any-code.md) supersedes [0012](decisions/0012-nothing-works-inside-a-comment-a-text-or-a-character.md): code in the braces of a text works like any code
 
 ## 2026-12-01
 
