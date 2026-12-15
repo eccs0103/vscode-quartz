@@ -1,4 +1,4 @@
-## 0.8.0 (05.12.2026)
+## 0.8.0 (15.12.2026)
 - Added Quartz `0.9.0` to the setting `quartz.version`; it is now the latest.
 - Added code in the braces of a text, such as `"Hello {user.name}"`: it gets colours, suggestions, hovers and checks like any code. A comment, the rest of a text and a character are never code.
 - Added colours for escapes in texts and characters, such as `\n` and `\{`. An unknown escape is marked as an error.
@@ -10,6 +10,14 @@
 - `!=` now follows Quartz `0.9.0`: `a != b` is `!(a = b)`. Its hover shows both operations, such as `Number.[=](other Any) Boolean` and `Boolean.[!]() Boolean`.
 - An operation now reads its two sides in Quartz's order: `and` before `or`, comparisons before `and`, `+` `-` after `*` `/` `%`, and one level from left to right. In `a != 2 != t` the second `!=` works on a `Boolean`, and `(a = 1 + 2).` suggests the members of `Boolean`.
 - `=` now has a hover, and so does `!=` before Quartz `0.9.0`: an operation is found when its parameter takes the value's type or one of its parent types, such as `Any`.
+- Added the built-in types of the released Quartz `0.9.0`: operations called on a number, such as `16.square_root()` and `3.minimum(7)`, constants such as `Number.pi()` and `Number.epsilon()`, `minimum`, `maximum` and `clamp` on `Character`, `Random.shared()`, `Array<Type>.filled(length, value)` and `ImmutableArray<Type>`, the read-only array that texts and arrays share. Suggestions, hovers and parameter hints know them all, such as `"abc".index_of('b')` and `Random.shared().item(words)`.
+- Added marks for the same thing when the cursor is on a word: a name marks the uses of the same declaration, with the places that give it a value marked apart; `while` and `for` mark their `break` and `continue`, `if` and `else` their whole chain, and `return` the other returns of the operation.
+- Added colours for data and fields, in the same way as operations.
+- A hover on a type now shows only its name, such as `Number` or `Array<Content>`. A hover on `?` in `Number?` shows `Nullable<Content>`, like a hover on `Nullable`.
+- A hover on `and` and `or` now shows the operation of `Boolean`, such as `Boolean.[and](other Boolean) Boolean`. In Quartz `0.9.0`, `!=`, `<=` and `>=` show one line, such as `Number.[<=](other Number) Boolean`.
+- In Quartz `0.9.0`, `&` and `|` are now marked as `Unexpected character`, as Quartz reports them.
+- **Breaking:** In Quartz `0.9.0`, `Math` is no longer known and `from "system" use { Math };` is an error, as in Quartz. Write `Number.pi()` instead of `Math.pi()` and `value.round()` instead of `Math.round(value)`, or set `quartz.version` to `0.8.1` for an older script.
+- **Breaking:** In Quartz `0.9.0`, a text is an `ImmutableArray<Character>`, an array has no `+` and no `resize`, and `Random.item` no longer takes a text on its own overload. Use `ImmutableArray<Character>` for a parameter that takes texts, and `Array<Type>.filled(length, value)` for an array of any length.
 
 ## 0.7.0 (02.12.2026)
 - Added the setting `quartz.version`: choose the Quartz version a script is written for (`latest`, `0.8.1`, `0.8.0`, `0.7.1`, `0.7.0`). It decides the built-in types and the rules the editor checks.

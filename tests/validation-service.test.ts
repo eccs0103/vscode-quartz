@@ -22,7 +22,7 @@ describe("ValidationService syntax", () => {
 	});
 
 	it("gives nothing for a clean script", () => {
-		expect(DiagnosticProbe.list("from \"system\" use { Math };\nmain() Null {\n\tvalue Number : Math.pi();\n}")).toEqual([]);
+		expect(DiagnosticProbe.list("from \"system\" use { Random };\nmain() Null {\n\tvalue Number : Random.shared().number() * Number.pi();\n}")).toEqual([]);
 	});
 });
 
@@ -47,24 +47,24 @@ describe("ValidationService naming", () => {
 
 describe("ValidationService imports", () => {
 	it("reports a type used without its import, with the fix", () => {
-		expect(DiagnosticProbe.list("main() Null { x : Math.pi(); }")).toEqual(["quartz-import error \"Math\" Type \"Math\" is not imported. Add: from \"system\" use { Math };"]);
+		expect(DiagnosticProbe.list("main() Null { x : Random.shared(); }")).toEqual(["quartz-import error \"Random\" Type \"Random\" is not imported. Add: from \"system\" use { Random };"]);
 	});
 
 	it("reports each use", () => {
-		expect(DiagnosticProbe.list("main() Null { x : Math.pi() + Math.e(); }").length).toBe(2);
+		expect(DiagnosticProbe.list("main() Null { x : Random.shared() + Console.read(); }").length).toBe(2);
 	});
 
 	it.each([
-		"from \"system\" use { Math };\nmain() Null { x : Math.pi(); }",
-		"main() Null { x : a.Math; }",
-		"Math() Null { }",
-		"main() Null { Math Number; x : Math; }"
+		"from \"system\" use { Random };\nmain() Null { x : Random.shared(); }",
+		"main() Null { x : a.Random; }",
+		"Random() Null { }",
+		"main() Null { Random Number; x : Random; }"
 	])("accepts %j", (text) => {
 		expect(DiagnosticProbe.list(text).filter(line => line.startsWith("quartz-import"))).toEqual([]);
 	});
 
 	it("reports a global that repeats an imported name", () => {
-		expect(DiagnosticProbe.list("from \"system\" use { Math };\nMath Number;")).toContain("quartz-import error \"Math\" Symbol \"Math\" is already declared");
+		expect(DiagnosticProbe.list("from \"system\" use { Random };\nRandom Number;")).toContain("quartz-import error \"Random\" Symbol \"Random\" is already declared");
 	});
 
 	it("passes on the import's own issues", () => {

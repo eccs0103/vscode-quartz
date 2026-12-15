@@ -8,7 +8,7 @@ import { Quartz } from "./quartz.js";
 
 //#region Signature probe
 class SignatureProbe {
-	static #header: string = "from \"system\" use { Random, Math, Console };\nmain() Null {\n\twords Array<String> : [\"a\"];\n\tnumbers Array<Number> : [1];\n\ttext String : \"abc\";\n";
+	static #header: string = "from \"system\" use { Random, Console };\nmain() Null {\n\twords Array<String> : [\"a\"];\n\tnumbers Array<Number> : [1];\n\ttext String : \"abc\";\n\tcount Number : 1;\n";
 
 	static help(source: string, number: string = "latest"): string | null {
 		const { script, position } = Quartz.at(`${SignatureProbe.#header}${source}\n}`, number);
@@ -25,58 +25,56 @@ class SignatureProbe {
 
 describe("SignatureService", () => {
 	it.each([
-		["Math.power(‸", "Math.power(base Number, exponent Number) Number @base Number of 1"],
-		["Math.power(2, ‸", "Math.power(base Number, exponent Number) Number @exponent Number of 1"],
-		["Math.power(2, 3‸)", "Math.power(base Number, exponent Number) Number @exponent Number of 1"],
-		["Math.round(‸", "Math.round(value Number) Number @value Number of 2"],
-		["Math.round(1, ‸", "Math.round(value Number, digits Number) Number @digits Number of 2"],
-		["Random.number(‸", "Random.number(maximum Number) Number @maximum Number of 3"],
-		["Random.number(1, ‸", "Random.number(minimum Number, maximum Number) Number @maximum Number of 3"],
-		["Math.pi(‸", "Math.pi() Number @- of 1"],
+		["count.power(‸", "Number.power(exponent Number) Number @exponent Number of 1"],
+		["count.power(2‸)", "Number.power(exponent Number) Number @exponent Number of 1"],
+		["count.wrap(‸", "Number.wrap(length Number) Number @length Number of 2"],
+		["count.wrap(1, ‸", "Number.wrap(start Number, length Number) Number @length Number of 2"],
+		["Random.shared().number(‸", "Random.number(maximum Number) Number @maximum Number of 3"],
+		["Random.shared().number(1, ‸", "Random.number(minimum Number, maximum Number) Number @maximum Number of 3"],
+		["Number.pi(‸", "Number.pi() Number @- of 1"],
 		["text.slice(‸", "String.slice(start Number) String @start Number of 2"],
 		["main(‸", "@Workspace.main() Null @- of 1"],
-		["Math.power(Math.round(‸", "Math.round(value Number) Number @value Number of 2"],
-		["Math.power(Math.round(1), ‸", "Math.power(base Number, exponent Number) Number @exponent Number of 1"],
-		["Math.power([1, 2], ‸", "Math.power(base Number, exponent Number) Number @exponent Number of 1"],
-		["Math.power(\"a, b\", ‸", "Math.power(base Number, exponent Number) Number @exponent Number of 1"],
-		["Math.power(1, 2, ‸", "Math.power(base Number, exponent Number) Number @- of 1"],
-		["Math.power(1 ‸", "Math.power(base Number, exponent Number) Number @base Number of 1"]
+		["count.clamp(count.wrap(‸", "Number.wrap(length Number) Number @length Number of 2"],
+		["count.clamp(count.wrap(1), ‸", "Number.clamp(minimum Number, maximum Number) Number @maximum Number of 1"],
+		["count.clamp([1, 2], ‸", "Number.clamp(minimum Number, maximum Number) Number @maximum Number of 1"],
+		["count.clamp(\"a, b\", ‸", "Number.clamp(minimum Number, maximum Number) Number @maximum Number of 1"],
+		["count.clamp(1, 2, ‸", "Number.clamp(minimum Number, maximum Number) Number @- of 1"],
+		["count.clamp(1 ‸", "Number.clamp(minimum Number, maximum Number) Number @minimum Number of 1"]
 	])("%s shows %s", (source, expected) => {
 		expect(SignatureProbe.help(source)).toBe(expected);
 	});
 
 	it.each([
-		["Random.item(words‸)", "Random.item(values Array<String>) String @values Array<String> of 5"],
-		["Random.item(numbers‸)", "Random.item(values Array<Number>) Number @values Array<Number> of 5"],
-		["Random.item(text‸)", "Random.item(text String) Character @text String of 5"],
-		["Random.item([true]‸)", "Random.item(values Array<Boolean>) Boolean @values Array<Boolean> of 5"],
-		["String.join(\"+\", ‸", "String.join(separator String, values Array<Boolean>) String @values Array<Boolean> of 8"],
-		["String.join(\"+\", words‸)", "String.join(separator String, values Array<String>) String @values Array<String> of 8"],
-		["String.join('+', numbers‸)", "String.join(separator Character, values Array<Number>) String @values Array<Number> of 8"],
-		["String.join(‸\"+\", words)", "String.join(separator String, values Array<String>) String @separator String of 8"],
-		["Math.minimum('a', ‸", "Math.minimum(first Character, second Character) Character @second Character of 4"],
-		["Math.minimum(1, ‸", "Math.minimum(first Number, second Number) Number @second Number of 4"],
-		["Math.minimum(numbers‸)", "Math.minimum(values Array<Number>) Number @values Array<Number> of 4"]
+		["Random.shared().item(words‸)", "Random.item(values ImmutableArray<String>) String @values ImmutableArray<String> of 4"],
+		["Random.shared().item(numbers‸)", "Random.item(values ImmutableArray<Number>) Number @values ImmutableArray<Number> of 4"],
+		["Random.shared().item(text‸)", "Random.item(values ImmutableArray<Character>) Character @values ImmutableArray<Character> of 4"],
+		["Random.shared().item([true]‸)", "Random.item(values ImmutableArray<Boolean>) Boolean @values ImmutableArray<Boolean> of 4"],
+		["String.join(\"+\", ‸", "String.join(separator String, values ImmutableArray<Boolean>) String @values ImmutableArray<Boolean> of 8"],
+		["String.join(\"+\", words‸)", "String.join(separator String, values ImmutableArray<String>) String @values ImmutableArray<String> of 8"],
+		["String.join('+', numbers‸)", "String.join(separator Character, values ImmutableArray<Number>) String @values ImmutableArray<Number> of 8"],
+		["String.join(‸\"+\", words)", "String.join(separator String, values ImmutableArray<String>) String @separator String of 8"],
+		["count.logarithm(‸", "Number.logarithm(base Number) Number @base Number of 2"],
+		["count.logarithm(2‸)", "Number.logarithm(base Number) Number @base Number of 2"]
 	])("%s picks the overload by argument types: %s", (source, expected) => {
 		expect(SignatureProbe.help(source)).toBe(expected);
 	});
 
 	it.each([
-		["Math.power(1, 2)‸", null],
-		["‸Math.power(1, 2)", null],
+		["count.power(2)‸", null],
+		["‸count.power(2)", null],
 		["missing(‸", null],
 		["text.missing(‸", null],
-		["// Math.power(‸", null],
-		["/* Math.power(‸ */", null],
-		["if (true) { Math.power(1 } ‸", null],
-		["x : [Math.power(1, 2), ‸", null],
+		["// count.power(‸", null],
+		["/* count.power(‸ */", null],
+		["if (true) { count.power(1 } ‸", null],
+		["x : [count.power(2), ‸", null],
 		["x : (1 + ‸", null]
 	])("%s shows nothing", (source, expected) => {
 		expect(SignatureProbe.help(source)).toBe(expected);
 	});
 
 	it("shows hints inside the braces of a text", () => {
-		expect(SignatureProbe.help("x : \"{Math.power(‸\";")).toBe("Math.power(base Number, exponent Number) Number @base Number of 1");
+		expect(SignatureProbe.help("x : \"{count.power(‸\";")).toBe("Number.power(exponent Number) Number @exponent Number of 1");
 	});
 
 	it("shows workspace functions before 0.8.0", () => {
@@ -93,7 +91,7 @@ describe("SignatureService", () => {
 
 describe("SignatureService spacing (decision 0007)", () => {
 	const fixtures: [string, string][] = [
-		["0.9.0", "from \"system\" use { Math, Random };\nmain(a Number, words Array<String>) Null {\n\tw : Random.item(words).length() + Math.power(Math.round(a, 2), [1, 2].length());\n\ts : String.join(\"+\", words);\n}"],
+		["0.9.0", "from \"system\" use { Random };\nmain(a Number, words Array<String>) Null {\n\tw : Random.shared().item(words).length() + a.power(a.round(2) + [1, 2].length());\n\ts : String.join(\"+\", words);\n}"],
 		["0.7.0", "main(a Number) Null {\n\twrite(a + pi);\n\tx : range(1, read(\"a\").length());\n}"]
 	];
 

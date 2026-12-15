@@ -98,7 +98,7 @@ describe("LanguageVersion types and modules", () => {
 
 	it("maps types to their modules in 0.9.0", () => {
 		const version = Quartz.version("0.9.0");
-		expect([Array.from(version.modules), version.findModule("Math"), version.findModule("Number"), version.findTypes("system"), version.findTypes("global"), version.findTypes("missing")]).toEqual([["system"], "system", null, ["Console", "Math", "Random"], null, null]);
+		expect([Array.from(version.modules), version.findModule("Console"), version.findModule("Number"), version.findTypes("system"), version.findTypes("global"), version.findTypes("missing")]).toEqual([["system"], "system", null, ["Console", "Random"], null, null]);
 	});
 
 	it.each(["0.7.0", "0.7.1"])("%s has no modules", (number) => {
@@ -108,7 +108,7 @@ describe("LanguageVersion types and modules", () => {
 
 	it("finds a type or nothing", () => {
 		const version = Quartz.version();
-		expect([version.findType("Math")?.format(), version.findType("Missing")]).toEqual(["Math", null]);
+		expect([version.findType("Console")?.format(), version.findType("Missing")]).toEqual(["Console", null]);
 	});
 
 	it("is empty when made without headers", () => {
@@ -118,8 +118,8 @@ describe("LanguageVersion types and modules", () => {
 });
 
 describe("LanguageVersion lineage", () => {
-	it("walks String through Array<Character> to Any", () => {
-		expect(Quartz.version().lineage(new GenericType("String")).map(([type]) => `${type}`)).toEqual(["String", "Array<Character>", "Any"]);
+	it("walks String through ImmutableArray<Character> to Any", () => {
+		expect(Quartz.version().lineage(new GenericType("String")).map(([type]) => `${type}`)).toEqual(["String", "ImmutableArray<Character>", "Any"]);
 	});
 
 	it("substitutes generic parents", () => {
@@ -150,7 +150,7 @@ describe("LanguageVersion members", () => {
 
 	it("keeps inherited overloads of another shape", () => {
 		const members = Quartz.version().findMembers(new GenericType("String"));
-		expect(members?.findMethods("index_of").map(method => method.format())).toEqual(["String.index_of(value String) Nullable<Number>", "String.index_of(value String, start Number) Nullable<Number>", "Array<Character>.index_of(value Character) Nullable<Number>", "Array<Character>.index_of(value Character, start Number) Nullable<Number>"]);
+		expect(members?.findMethods("index_of").map(method => method.format())).toEqual(["String.index_of(value String) Nullable<Number>", "String.index_of(value String, start Number) Nullable<Number>", "ImmutableArray<Character>.index_of(value Character) Nullable<Number>", "ImmutableArray<Character>.index_of(value Character, start Number) Nullable<Number>"]);
 	});
 
 	it("hides an inherited member with the same parameters, whatever its result", () => {
@@ -160,7 +160,7 @@ describe("LanguageVersion members", () => {
 
 	it("substitutes the arguments of the asked type", () => {
 		const members = Quartz.version().findMembers(new GenericType("Array", [new GenericType("Number")]));
-		expect(members?.findIndexer()?.format()).toBe("Array<Number>.[](index Number) Number");
+		expect(members?.findIndexer()?.format()).toBe("ImmutableArray<Number>.[](index Number) Number");
 	});
 
 	it("gives nothing for an unknown type", () => {

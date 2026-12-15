@@ -81,7 +81,7 @@ describe("Language server over stdio", () => {
 		const session = new ServerSession();
 		const { connection } = session;
 		const uri = "file:///server-test.qrz";
-		const text = "from \"system\" use { Math };\nmain() Null {\n\tmyValue Number : Math.pi();\n\tx:1;\n}\n";
+		const text = "from \"system\" use { Console };\nmain() Null {\n\tmyValue Number : Number.pi();\n\tx:1;\n}\n";
 		try {
 			const { capabilities } = await session.start();
 			expect([capabilities.hoverProvider, capabilities.documentHighlightProvider, capabilities.documentFormattingProvider, capabilities.foldingRangeProvider, capabilities.completionProvider?.triggerCharacters, capabilities.signatureHelpProvider?.triggerCharacters, capabilities.semanticTokensProvider?.legend.tokenTypes, capabilities.workspace?.workspaceFolders?.supported]).toEqual([true, true, true, true, [".", "\""], ["(", ","], ["function", "method", "variable", "property"], true]);
@@ -90,26 +90,26 @@ describe("Language server over stdio", () => {
 			const opened = await session.diagnostics(uri, 1);
 			expect(opened.diagnostics.map(({ message }) => message)).toEqual(["Variable \"myValue\" must be in snake_case (e.g. my_value)"]);
 
-			const hover = await connection.sendRequest(HoverRequest.type, { textDocument: { uri }, position: { line: 2, character: 23 } });
-			expect(hover?.contents).toEqual({ kind: "markdown", value: "```quartz\nMath.pi() Number\n```" });
+			const hover = await connection.sendRequest(HoverRequest.type, { textDocument: { uri }, position: { line: 2, character: 25 } });
+			expect(hover?.contents).toEqual({ kind: "markdown", value: "```quartz\nNumber.pi() Number\n```" });
 
 			const marks = await connection.sendRequest(DocumentHighlightRequest.type, { textDocument: { uri }, position: { line: 2, character: 2 } });
 			expect(marks).toEqual([{ range: { start: { line: 2, character: 1 }, end: { line: 2, character: 8 } }, kind: 3 }]);
 
-			const completion = await connection.sendRequest(CompletionRequest.type, { textDocument: { uri }, position: { line: 2, character: 23 } });
+			const completion = await connection.sendRequest(CompletionRequest.type, { textDocument: { uri }, position: { line: 2, character: 25 } });
 			expect(Array.isArray(completion) && completion.some(({ label }) => label === "pi")).toBe(true);
 
-			const help = await connection.sendRequest(SignatureHelpRequest.type, { textDocument: { uri }, position: { line: 2, character: 26 } });
-			expect(help?.signatures[0].label).toBe("Math.pi() Number");
+			const help = await connection.sendRequest(SignatureHelpRequest.type, { textDocument: { uri }, position: { line: 2, character: 28 } });
+			expect(help?.signatures[0].label).toBe("Number.pi() Number");
 
 			const edits = await connection.sendRequest(DocumentFormattingRequest.type, { textDocument: { uri }, options: { tabSize: 4, insertSpaces: false } });
-			expect(edits?.[0].newText).toBe("from \"system\" use { Math };\nmain() Null {\n\tmyValue Number : Math.pi();\n\tx : 1;\n}\n");
+			expect(edits?.[0].newText).toBe("from \"system\" use { Console };\nmain() Null {\n\tmyValue Number : Number.pi();\n\tx : 1;\n}\n");
 
 			const ranges = await connection.sendRequest(FoldingRangeRequest.type, { textDocument: { uri } });
 			expect(ranges).toEqual([{ startLine: 1, endLine: 4 }]);
 
 			const tokens = await connection.sendRequest(SemanticTokensRangeRequest.type, { textDocument: { uri }, range: { start: { line: 0, character: 0 }, end: { line: 5, character: 0 } } });
-			expect(tokens?.data).toEqual([1, 0, 4, 0, 0, 1, 1, 7, 2, 0, 0, 22, 2, 1, 0]);
+			expect(tokens?.data).toEqual([1, 0, 4, 0, 0, 1, 1, 7, 2, 0, 0, 24, 2, 1, 0]);
 
 			session.version = "9.9.9";
 			await connection.sendNotification(DidChangeConfigurationNotification.type, { settings: null });
@@ -126,7 +126,7 @@ describe("Language server over stdio", () => {
 			const closed = await session.diagnostics(uri, 4);
 			expect(closed.diagnostics).toEqual([]);
 
-			const gone = await connection.sendRequest(HoverRequest.type, { textDocument: { uri }, position: { line: 2, character: 23 } });
+			const gone = await connection.sendRequest(HoverRequest.type, { textDocument: { uri }, position: { line: 2, character: 25 } });
 			expect([gone, session.errors]).toEqual([null, String.empty]);
 		} finally {
 			await session.stop();

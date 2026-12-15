@@ -93,8 +93,8 @@ describe("FunctionDefinition overload choice", () => {
 	});
 
 	it("takes a parent type when no exact one exists", () => {
-		const overloads = Overloads.of("T from Any {\n\tf(value Number) Number;\n\tf(values Array<Character>) Boolean;\n}", "T", "f");
-		expect(FunctionDefinition.pick(overloads, Overloads.types("String"), header).format()).toBe("f(values Array<Character>) Boolean");
+		const overloads = Overloads.of("T from Any {\n\tf(value Number) Number;\n\tf(values ImmutableArray<Character>) Boolean;\n}", "T", "f");
+		expect(FunctionDefinition.pick(overloads, Overloads.types("String"), header).format()).toBe("f(values ImmutableArray<Character>) Boolean");
 	});
 
 	it("takes Any for every type", () => {
@@ -125,7 +125,7 @@ describe("FunctionDefinition overload choice", () => {
 	});
 
 	it("measures the distance through the lineage", () => {
-		const [text, characters] = Overloads.of("T from Any {\n\tf(text String) Number;\n\tf(values Array<Character>) Number;\n\tf(value Any) Number;\n}", "T", "f");
+		const [text, characters] = Overloads.of("T from Any {\n\tf(text String) Number;\n\tf(values ImmutableArray<Character>) Number;\n\tf(value Any) Number;\n}", "T", "f");
 		expect([text.distance(Overloads.types("String"), header), characters.distance(Overloads.types("String"), header), text.distance(Overloads.types("Number"), header), text.distance(Overloads.types("String", "String"), header)]).toEqual([0, 1, null, null]);
 	});
 

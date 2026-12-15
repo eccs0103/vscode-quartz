@@ -54,7 +54,7 @@ describe("ImportDefinition", () => {
 	});
 
 	it("reports each unknown type at its name", () => {
-		const text = "from \"system\" use { Math, Clock, Random, Timer };";
+		const text = "from \"system\" use { Console, Clock, Random, Timer };";
 		const issues = ImportProbe.first(text).check(Quartz.version("0.9.0"));
 		expect(issues.map(({ message, span }) => [message, text.slice(span.start, span.end)])).toEqual([["Type \"Clock\" not found in module \"system\"", "Clock"], ["Type \"Timer\" not found in module \"system\"", "Timer"]]);
 	});
@@ -74,7 +74,7 @@ describe("ImportDefinition", () => {
 	});
 
 	it("rejects an import below the code", () => {
-		const text = "main() Null { }\nfrom \"system\" use { Math };";
+		const text = "main() Null { }\nfrom \"system\" use { Console };";
 		const definitions = Quartz.open(text, "0.9.0").table.imports;
 		expect(definitions.map(definition => definition.check(Quartz.version("0.9.0")).map(({ message }) => message))).toEqual([["An import must be at the top of the file"]]);
 	});

@@ -29,7 +29,7 @@ class CompletionProbe {
 //#endregion
 
 describe("CompletionService places", () => {
-	const types = ["Any", "Null", "Nullable", "Boolean", "Number", "Character", "String", "Sequence", "Array", "Function", "Type", "Template", "Iterator", "Console", "Math", "Random"];
+	const types = ["Any", "Null", "Nullable", "Boolean", "Number", "Character", "String", "Sequence", "Array", "Function", "Type", "Template", "Iterator", "Console", "Random", "ImmutableArray"];
 	const values = ["true", "false", "null", "nan", "infinity", "this"];
 	const statements = [...values, "if", "while", "for", "return"];
 
@@ -46,11 +46,11 @@ describe("CompletionService places", () => {
 	});
 
 	it.each([
-		["from \"system\" use { ‸", ["Console", "Math", "Random"]],
-		["from \"system\" use { Math, ‸", ["Console", "Random"]],
-		["from \"system\" use { Ma‸", ["Console", "Math", "Random"]],
-		["from \"system\" use { ‸ Math }", ["Console", "Random"]],
-		["from \"system\" use { ‸, Random };", ["Console", "Math"]],
+		["from \"system\" use { ‸", ["Console", "Random"]],
+		["from \"system\" use { Console, ‸", ["Random"]],
+		["from \"system\" use { Co‸", ["Console", "Random"]],
+		["from \"system\" use { ‸ Console }", ["Random"]],
+		["from \"system\" use { ‸, Random };", ["Console"]],
 		["from \"files\" use { ‸", []]
 	])("offers the types of the module at %j", (source, expected) => {
 		expect(CompletionProbe.labels(source)).toEqual(expected);
@@ -170,29 +170,29 @@ describe("CompletionService kinds and imports", () => {
 	});
 
 	it("adds the import of a type from a module when there is none", () => {
-		const item = CompletionProbe.item("main() Null { x : ‸", "Math");
-		expect([item.detail, item.additionalTextEdits]).toEqual(["class Math, adds the import from \"system\"", [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, newText: "from \"system\" use { Math };\n\n" }]]);
+		const item = CompletionProbe.item("main() Null { x : ‸", "Console");
+		expect([item.detail, item.additionalTextEdits]).toEqual(["class Console, adds the import from \"system\"", [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, newText: "from \"system\" use { Console };\n\n" }]]);
 	});
 
 	it("adds the type to a complete import of its module", () => {
-		const item = CompletionProbe.item("from \"system\" use { Math };\nmain() Null { x : ‸", "Random");
-		expect(item.additionalTextEdits).toEqual([{ range: { start: { line: 0, character: 24 }, end: { line: 0, character: 24 } }, newText: ", Random" }]);
+		const item = CompletionProbe.item("from \"system\" use { Console };\nmain() Null { x : ‸", "Random");
+		expect(item.additionalTextEdits).toEqual([{ range: { start: { line: 0, character: 27 }, end: { line: 0, character: 27 } }, newText: ", Random" }]);
 	});
 
 	it("adds a new line after the last complete import of another module", () => {
-		const item = CompletionProbe.item("from \"other\" use { X };\nmain() Null { x : ‸", "Math");
-		expect(item.additionalTextEdits).toEqual([{ range: { start: { line: 0, character: 23 }, end: { line: 0, character: 23 } }, newText: "\nfrom \"system\" use { Math };" }]);
+		const item = CompletionProbe.item("from \"other\" use { X };\nmain() Null { x : ‸", "Console");
+		expect(item.additionalTextEdits).toEqual([{ range: { start: { line: 0, character: 23 }, end: { line: 0, character: 23 } }, newText: "\nfrom \"system\" use { Console };" }]);
 	});
 
 	it("adds the import above an unfinished one", () => {
-		const item = CompletionProbe.item("from \"system\" use { Math\nmain() Null { x : ‸", "Random");
+		const item = CompletionProbe.item("from \"system\" use { Console\nmain() Null { x : ‸", "Random");
 		expect(item.additionalTextEdits).toEqual([{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, newText: "from \"system\" use { Random };\n" }]);
 	});
 
 	it("adds nothing for an imported type or a global one", () => {
-		const imported = CompletionProbe.item("from \"system\" use { Math };\nmain() Null { x : ‸", "Math");
+		const imported = CompletionProbe.item("from \"system\" use { Console };\nmain() Null { x : ‸", "Console");
 		const global = CompletionProbe.item("main() Null { x : ‸", "Number");
-		expect([imported.additionalTextEdits, imported.detail, global.additionalTextEdits]).toEqual([undefined, "class Math", undefined]);
+		expect([imported.additionalTextEdits, imported.detail, global.additionalTextEdits]).toEqual([undefined, "class Console", undefined]);
 	});
 });
 
@@ -236,7 +236,7 @@ describe("CompletionService on every built-in type", () => {
 
 describe("CompletionService spacing (decision 0007)", () => {
 	const fixtures: [string, string][] = [
-		["0.9.0", "from \"system\" use { Math, Random };\nmain(a Number, words Array<String>) Null {\n\tx Array<Number?> : [1, 2];\n\tif (a >= 1 and !(a = 2) or a != 3) { y : \"v\".length() * -Math.pi(); } else { z : 'a'; }\n\tfor (i Number in Iterator.range(3)) w : Random.item(words).length() + x[i];\n\treturn;\n}"],
+		["0.9.0", "from \"system\" use { Random };\nmain(a Number, words Array<String>) Null {\n\tx Array<Number?> : [1, 2];\n\tif (a >= 1 and !(a = 2) or a != 3) { y : \"v\".length() * -Number.pi(); } else { z : 'a'; }\n\tfor (i Number in Iterator.range(3)) w : Random.shared().item(words).length() + x[i];\n\treturn;\n}"],
 		["0.7.0", "main(a Number) Null {\n\twrite(a + pi);\n\tif (a != 1) { y : a.to_string(); }\n}"]
 	];
 

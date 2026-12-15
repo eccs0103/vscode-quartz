@@ -11,7 +11,7 @@ import { Quartz } from "./quartz.js";
 
 //#region Hover probe
 class HoverProbe {
-	static #system: string = "from \"system\" use { Random, Math, Console };\n";
+	static #system: string = "from \"system\" use { Random, Console };\n";
 
 	static text(source: string, number: string = "latest"): string | null {
 		const { script, position } = Quartz.at(source, number);
@@ -34,22 +34,22 @@ class HoverProbe {
 
 describe("HoverService overloads by argument types", () => {
 	it.each([
-		["words Array<String> : [\"a\"];\nRandom.it‸em(words);", "Random.item(values Array<String>) String"],
-		["numbers Array<Number> : [1];\nRandom.it‸em(numbers);", "Random.item(values Array<Number>) Number"],
-		["flags Array<Boolean> : [true];\nRandom.it‸em(flags);", "Random.item(values Array<Boolean>) Boolean"],
-		["letters Array<Character> : ['a'];\nRandom.it‸em(letters);", "Random.item(values Array<Character>) Character"],
-		["Random.it‸em(\"abc\");", "Random.item(text String) Character"],
-		["Random.it‸em([1, 2]);", "Random.item(values Array<Number>) Number"]
+		["words Array<String> : [\"a\"];\nRandom.shared().it‸em(words);", "Random.item(values ImmutableArray<String>) String"],
+		["numbers Array<Number> : [1];\nRandom.shared().it‸em(numbers);", "Random.item(values ImmutableArray<Number>) Number"],
+		["flags Array<Boolean> : [true];\nRandom.shared().it‸em(flags);", "Random.item(values ImmutableArray<Boolean>) Boolean"],
+		["letters Array<Character> : ['a'];\nRandom.shared().it‸em(letters);", "Random.item(values ImmutableArray<Character>) Character"],
+		["Random.shared().it‸em(\"abc\");", "Random.item(values ImmutableArray<Character>) Character"],
+		["Random.shared().it‸em([1, 2]);", "Random.item(values ImmutableArray<Number>) Number"]
 	])("Random.item in %j", (source, expected) => {
 		expect(HoverProbe.system(source)).toBe(expected);
 	});
 
 	it.each([
-		["words Array<String> : [\"a\"];\nString.jo‸in(\"+\", words);", "String.join(separator String, values Array<String>) String"],
-		["words Array<String> : [\"a\"];\nString.jo‸in('+', words);", "String.join(separator Character, values Array<String>) String"],
-		["String.jo‸in(\", \", [1, 2]);", "String.join(separator String, values Array<Number>) String"],
-		["String.jo‸in('-', [true]);", "String.join(separator Character, values Array<Boolean>) String"],
-		["String.jo‸in(\"\", ['a']);", "String.join(separator String, values Array<Character>) String"]
+		["words Array<String> : [\"a\"];\nString.jo‸in(\"+\", words);", "String.join(separator String, values ImmutableArray<String>) String"],
+		["words Array<String> : [\"a\"];\nString.jo‸in('+', words);", "String.join(separator Character, values ImmutableArray<String>) String"],
+		["String.jo‸in(\", \", [1, 2]);", "String.join(separator String, values ImmutableArray<Number>) String"],
+		["String.jo‸in('-', [true]);", "String.join(separator Character, values ImmutableArray<Boolean>) String"],
+		["String.jo‸in(\"\", ['a']);", "String.join(separator String, values ImmutableArray<Character>) String"]
 	])("String.join in %j", (source, expected) => {
 		expect(HoverProbe.system(source)).toBe(expected);
 	});
@@ -80,7 +80,7 @@ describe("HoverService kinds", () => {
 		["re‸turn;", null],
 		["count Number : 1;\nx : cou‸nt;", "count Number"],
 		["count Number : 1;\n{ count String : \"\"; x : cou‸nt; }", "count String"],
-		["x : Ma‸th;", "Math"],
+		["x : Rand‸om;", "Random"],
 		["x : Num‸ber;", "Number"],
 		["x : Arr‸ay;", "Array<Content>"],
 		["x Number‸? : null;", "Nullable<Content>"],
@@ -93,7 +93,7 @@ describe("HoverService kinds", () => {
 		["x : \"a\".tri‸m;", "String.trim() String"],
 		["x : \"a\".is_eq‸ual(1);", "Any.is_equal(other Any) Boolean"],
 		["x : [1].fi‸ll(2, 0);", "Array<Number>.fill(value Number, start Number) Null"],
-		["x : \"a\".index_o‸f('a');", "Array<Character>.index_of(value Character) Nullable<Number>"],
+		["x : \"a\".index_o‸f('a');", "ImmutableArray<Character>.index_of(value Character) Nullable<Number>"],
 		["x : 1 ‸+ 2;", "Number.[+](other Number) Number"],
 		["x : 1 ‸+ (2);", "Number.[+](other Number) Number"],
 		["x : ‸-1;", "Number.[-]() Number"],
@@ -106,7 +106,7 @@ describe("HoverService kinds", () => {
 		["x : 3 <‸= true;", null],
 		["x : 'a' ‸+ \"b\";", "Character.[+](other String) String"],
 		["x : 'a' ‸+ 1;", "Character.[+](offset Number) Character"],
-		["x : [1] ‸+ 2;", "Array<Number>.[+](other Number) Array<Number>"],
+		["x : [1] ‸+ 2;", null],
 		["x : \"a\" ‸.length();", null],
 		["x : tru‸e + 1;", "Boolean"],
 		["x : true ‸+ 1;", null],
@@ -117,11 +117,11 @@ describe("HoverService kinds", () => {
 	});
 
 	it("names the module of an imported type", () => {
-		expect(HoverProbe.text("from \"system\" use { Math };\nx : Ma‸th;")).toBe("```quartz\nMath\n```\n_from \"system\"_");
+		expect(HoverProbe.text("from \"system\" use { Random };\nx : Rand‸om;")).toBe("```quartz\nRandom\n```\n_from \"system\"_");
 	});
 
 	it.each(["‸\"system\"", "\"sys‸tem\"", "\"system‸\""])("shows the module's types on %s of an import", (source) => {
-		expect(HoverProbe.code(`from ${source} use { Math };`)).toBe("\"system\" {\n  Console\n  Math\n  Random\n}");
+		expect(HoverProbe.code(`from ${source} use { Random };`)).toBe("\"system\" {\n  Console\n  Random\n}");
 	});
 
 	it("shows nothing for an unknown module", () => {
@@ -129,9 +129,9 @@ describe("HoverService kinds", () => {
 	});
 
 	it("counts the other overloads", () => {
-		expect([HoverProbe.text("from \"system\" use { Math };\nmain() Null { x : Math.rou‸nd(1); }"), HoverProbe.text("from \"system\" use { Math };\nmain() Null { x : Math.p‸i(); }"), HoverProbe.text("main() Null { x : \"a\".spl‸it(','); }")]).toEqual([
-			"```quartz\nMath.round(value Number) Number\n```\n_+1 overload_",
-			"```quartz\nMath.pi() Number\n```",
+		expect([HoverProbe.text("main() Null { x Number : 1;\ny : x.rou‸nd(); }"), HoverProbe.text("main() Null { x : Number.p‸i(); }"), HoverProbe.text("main() Null { x : \"a\".spl‸it(','); }")]).toEqual([
+			"```quartz\nNumber.round() Number\n```\n_+1 overload_",
+			"```quartz\nNumber.pi() Number\n```",
 			"```quartz\nString.split(separator Character) Array<String>\n```\n_+3 overloads_"
 		]);
 	});
@@ -159,7 +159,7 @@ describe("HoverService kinds", () => {
 	});
 
 	it.each(Quartz.versions)("%s gives a hover or nothing at every offset, never an error", (number) => {
-		const text = "from \"system\" use { Math };\nmain(a Number) Null {\n\tx Array<Number?> : [1, 2];\n\tif (a >= 1 and !(a = 2) or a != 3) { y : \"v{a + 1}\".length() * -Math.pi(); }\n\tfor (i Number in Iterator.range(3)) Console.write(x[i]);\n}\n";
+		const text = "from \"system\" use { Math };\nmain(a Number) Null {\n\tx Array<Number?> : [1, 2];\n\tif (a >= 1 and !(a = 2) or a != 3) { y : \"v{a + 1}\".length() * -Number.pi(); }\n\tfor (i Number in Iterator.range(3)) Console.write(x[i]);\n}\n";
 		const script = Quartz.open(text, number);
 		const { document } = script;
 		expect(() => Array.from({ length: text.length + 1 }, (item, offset) => HoverService.getHover(script, document.positionAt(offset)))).not.toThrow();
@@ -205,7 +205,7 @@ describe("HoverService on every built-in overload", () => {
 
 describe("HoverService spacing (decision 0007)", () => {
 	const fixtures: [string, string][] = [
-		["0.9.0", "from \"system\" use { Math, Random };\nmain(a Number, words Array<String>) Null {\n\tx Array<Number?> : [1, 2];\n\tif (a >= 1 and !(a = 2) or a != 3) { y : \"v\".length() * -Math.pi(); } else { z : 'a'; }\n\tfor (i Number in Iterator.range(3)) w : Random.item(words).length() + x[i];\n\ts : String.join(\"+\", words);\n\treturn;\n}"],
+		["0.9.0", "from \"system\" use { Random };\nmain(a Number, words Array<String>) Null {\n\tx Array<Number?> : [1, 2];\n\tif (a >= 1 and !(a = 2) or a != 3) { y : \"v\".length() * -Number.pi(); } else { z : 'a'; }\n\tfor (i Number in Iterator.range(3)) w : Random.shared().item(words).length() + x[i];\n\ts : String.join(\"+\", words);\n\treturn;\n}"],
 		["0.7.0", "main(a Number) Null {\n\twrite(a + pi);\n\tx : range(1, 2);\n\tif (a != 1) { y : a.to_string(); }\n}"]
 	];
 

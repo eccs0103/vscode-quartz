@@ -9,7 +9,7 @@ import { Quartz } from "./quartz.js";
 
 //#region Resolver probe
 class ResolverProbe {
-	static #header: string = "from \"system\" use { Random, Math, Console };\nmain() Null {\n\twords Array<String> : [\"a\"];\n\tnumbers Array<Number> : [1];\n\tletters Array<Character> : ['a'];\n\tflags Array<Boolean> : [true];\n\ttext String : \"abc\";\n\tcount Number : 1;\n\tflag Boolean : true;\n\tletter Character : 'a';\n\tmaybe Number? : null;\n\taction Function : main;\n";
+	static #header: string = "from \"system\" use { Random, Console };\nmain() Null {\n\twords Array<String> : [\"a\"];\n\tnumbers Array<Number> : [1];\n\tletters Array<Character> : ['a'];\n\tflags Array<Boolean> : [true];\n\ttext String : \"abc\";\n\tcount Number : 1;\n\tflag Boolean : true;\n\tletter Character : 'a';\n\tmaybe Number? : null;\n\taction Function : main;\n";
 
 	static resolver(source: string): [TypeResolver, number] {
 		const { script, position } = Quartz.at(`${ResolverProbe.#header}${source}\n}`);
@@ -39,7 +39,7 @@ describe("TypeResolver values", () => {
 		["x : count‸;", "Number"],
 		["x : maybe‸;", "Number"],
 		["x : missing‸;", null],
-		["x : Math‸;", "Math"],
+		["x : Random‸;", "Random"],
 		["x : String‸;", "String"],
 		["x : Array‸;", null],
 		["x : main‸;", "Function"],
@@ -54,8 +54,8 @@ describe("TypeResolver members and calls", () => {
 		["x : text.length()‸;", "Number"],
 		["x : text.length‸;", "Function"],
 		["x : text.to_upper().length()‸;", "Number"],
-		["x : Math.pi()‸;", "Number"],
-		["x : Math.missing()‸;", null],
+		["x : Number.pi()‸;", "Number"],
+		["x : Number.missing()‸;", null],
 		["x : text.index_of(\"a\")‸;", "Number"],
 		["x : words[0]‸;", "String"],
 		["x : text[0]‸;", "Character"],
@@ -80,18 +80,18 @@ describe("TypeResolver members and calls", () => {
 
 describe("TypeResolver calls by argument types", () => {
 	it.each([
-		["x : Random.item(words)‸;", "String"],
-		["x : Random.item(numbers)‸;", "Number"],
-		["x : Random.item(letters)‸;", "Character"],
-		["x : Random.item(flags)‸;", "Boolean"],
-		["x : Random.item(text)‸;", "Character"],
-		["x : Random.item(\"abc\")‸;", "Character"],
-		["x : Random.item([true, false])‸;", "Boolean"],
-		["x : Random.item(words).length()‸;", "Number"],
-		["x : Random.item(numbers).to_string(2)‸;", "String"],
-		["x : Math.minimum('a', 'b')‸;", "Character"],
-		["x : Math.minimum(1, 2)‸;", "Number"],
-		["x : Math.clamp('b', 'a', 'z')‸;", "Character"],
+		["x : Random.shared().item(words)‸;", "String"],
+		["x : Random.shared().item(numbers)‸;", "Number"],
+		["x : Random.shared().item(letters)‸;", "Character"],
+		["x : Random.shared().item(flags)‸;", "Boolean"],
+		["x : Random.shared().item(text)‸;", "Character"],
+		["x : Random.shared().item(\"abc\")‸;", "Character"],
+		["x : Random.shared().item([true, false])‸;", "Boolean"],
+		["x : Random.shared().item(words).length()‸;", "Number"],
+		["x : Random.shared().item(numbers).to_string(2)‸;", "String"],
+		["x : letter.minimum('b')‸;", "Character"],
+		["x : count.minimum(2)‸;", "Number"],
+		["x : letter.clamp('a', 'z')‸;", "Character"],
 		["x : Iterator.range('a', 'z')‸;", "Sequence<Character>"],
 		["x : Iterator.range(1, 9)‸;", "Sequence<Number>"],
 		["x : Iterator.range(1, 9, 2)‸;", "Sequence<Number>"],
@@ -102,8 +102,10 @@ describe("TypeResolver calls by argument types", () => {
 		["x : (letter + 1)‸;", "Character"],
 		["x : (letter + 'b')‸;", "String"],
 		["x : (letter - 'b')‸;", "Number"],
-		["x : (words + \"b\")‸;", "Array<String>"],
-		["x : (words + words)‸;", "Array<String>"]
+		["x : (words + \"b\")‸;", null],
+		["x : words.slice(1)‸;", "Array<String>"],
+		["x : text.contains('a')‸;", "Boolean"],
+		["x : Array<Number>.filled(3, 0)‸;", "Array<Number>"]
 	])("%s is %s", (source, expected) => {
 		expect(ResolverProbe.type(source)).toBe(expected);
 	});
@@ -199,7 +201,7 @@ describe("TypeResolver functions", () => {
 	});
 
 	it("reads no arguments from an empty call", () => {
-		const [resolver] = ResolverProbe.resolver("x : Math.pi()‸;");
+		const [resolver] = ResolverProbe.resolver("x : Number.pi()‸;");
 		const open = resolver.script.tokens.findLastIndex(({ value }) => value === "(");
 		expect(resolver.arguments(open)).toEqual([]);
 	});
