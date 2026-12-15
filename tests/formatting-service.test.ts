@@ -134,7 +134,14 @@ describe("FormattingService templates and comparisons", () => {
 		["x Map < String , Array < Number ? > > ;", "x Map<String, Array<Number?>>;"],
 		["x : ( a ) ;", "x : (a);"],
 		["x : [ ];", "x : [];"],
-		["f ( );", "f ();"]
+		["f ( );", "f ();"],
+		["main()Null;", "main() Null;"],
+		["f(x Number)Number;", "f(x Number) Number;"],
+		["f(g(a))Null;", "f(g(a)) Null;"],
+		["x : (a)and b;", "x : (a) and b;"],
+		["x : f(a).b;", "x : f(a).b;"],
+		["x : f(a);", "x : f(a);"],
+		["x : (f(a));", "x : (f(a));"]
 	])("formats %j as %j", (line, expected) => {
 		expect(FormattingProbe.format(line)).toBe(expected);
 	});

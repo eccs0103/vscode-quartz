@@ -18,6 +18,7 @@
 		"tests/folding-service.test.ts",
 		"tests/formatting-service.test.ts",
 		"tests/generic-type.test.ts",
+		"tests/grammar.test.ts",
 		"tests/header-parser.test.ts",
 		"tests/highlight-service.test.ts",
 		"tests/hover-service.test.ts",

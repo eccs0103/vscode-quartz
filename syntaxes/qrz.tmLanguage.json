@@ -63,9 +63,9 @@
 					"name": "meta.interpolation.qrz",
 					"contentName": "meta.embedded.line.qrz",
 					"begin": "\\{",
-					"beginCaptures": { "0": { "name": "punctuation.definition.interpolation.begin.qrz" } },
+					"beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.qrz" } },
 					"end": "\\}|(?=$)",
-					"endCaptures": { "0": { "name": "punctuation.definition.interpolation.end.qrz" } },
+					"endCaptures": { "0": { "name": "punctuation.section.embedded.end.qrz" } },
 					"patterns": [
 						{ "include": "#blocks" },
 						{ "include": "$self" }

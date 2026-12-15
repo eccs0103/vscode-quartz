@@ -15,6 +15,7 @@ class LineFormatter {
 	static #statement: RegExp = /\b(return|in|else)$/;
 	static #pascal: RegExp = /[A-Z][\p{L}\p{Mn}\p{Nd}\p{Pc}]*$/u;
 	static #capital: RegExp = /^[A-Z]/;
+	static #word: RegExp = /[\p{L}\p{Pc}]/u;
 	static #before: RegExp = /[\p{L}\p{Mn}\p{Nd}\p{Pc})\]"'>?/]$/u;
 	static #after: RegExp = /[\p{L}\p{Mn}\p{Nd}\p{Pc}"'(<[+\-!]/u;
 	static #verbatim: RegExp = /\/\*.*?\*\/|\[(?:\.\.\.|[<>!=]=?|[-+*/%&|])?\]/y;
@@ -122,7 +123,8 @@ class LineFormatter {
 	#readClose(): void {
 		const isHeader = this.#headers.pop() === true;
 		this.#write(")");
-		if (isHeader && !this.#isEnd) this.#space();
+		if (this.#isEnd) return;
+		if (isHeader || LineFormatter.#word.test(this.#content.charAt(this.#offset))) this.#space();
 	}
 
 	#readComma(): void {
