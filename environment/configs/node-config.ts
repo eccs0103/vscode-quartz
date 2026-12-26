@@ -2,8 +2,7 @@
 
 import "adaptive-extender/node";
 import { type URI } from "adaptive-extender/node";
-import { type ExternalOption, type InputOption, type OutputOptions, type RollupOptions } from "rollup";
-import { type BuildOptions, type SSROptions, type UserConfig } from "vite";
+import { type BuildOptions, type Rolldown, type SSROptions, type UserConfig } from "vite";
 import { ViteConfig } from "./vite-config.js";
 import { type VitePlugin } from "../plugins/vite-plugin.js";
 
@@ -37,22 +36,22 @@ export class NodeConfig extends ViteConfig {
 		return this.#externals.some(name => id === name || id.startsWith(`${name}/`));
 	}
 
-	#buildOutput(): OutputOptions {
+	#buildOutput(): Rolldown.OutputOptions {
 		const format = "es" as const;
 		const entryFileNames: string = "[name].js";
 		const chunkFileNames: string = "chunks/[name].js";
-		return { format, entryFileNames, chunkFileNames };
+		return this.buildOutput({ format, entryFileNames, chunkFileNames });
 	}
 
-	#buildRollupOptions(): RollupOptions {
-		const input: InputOption = this.#normalizeInputs();
-		const external: ExternalOption = this.#isExternal.bind(this);
-		const output: OutputOptions = this.#buildOutput();
+	#buildRolldownOptions(): Rolldown.RolldownOptions {
+		const input: Rolldown.InputOption = this.#normalizeInputs();
+		const external: Rolldown.ExternalOption = this.#isExternal.bind(this);
+		const output: Rolldown.OutputOptions = this.#buildOutput();
 		return { input, external, output };
 	}
 
 	#buildEnvironment(): BuildOptions {
-		const environment = this.buildEnvironment(this.#buildRollupOptions());
+		const environment = this.buildEnvironment(this.#buildRolldownOptions());
 		const ssr: boolean = true;
 		const sourcemap: boolean = this.#maps;
 		const minify: boolean = false;
@@ -66,10 +65,10 @@ export class NodeConfig extends ViteConfig {
 	}
 
 	build(): UserConfig {
-		const { esbuild, plugins } = super.build();
+		const { oxc, plugins } = super.build();
 		const build: BuildOptions = this.#buildEnvironment();
 		const ssr: SSROptions = this.#buildSSR();
-		return { build, ssr, esbuild, plugins };
+		return { build, ssr, oxc, plugins };
 	}
 
 	static async construct(inputs: readonly URI[], source: URI, output: URI, externals: readonly string[] = [], plugins: readonly VitePlugin[] = [], maps: boolean = false): Promise<NodeConfig> {
